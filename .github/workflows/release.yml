@@ -230,6 +230,38 @@ jobs:
             echo "APPLE_SIGNING_IDENTITY=$APPLE_SIGNING_IDENTITY" >> "$GITHUB_ENV"
           fi
 
+      # Once CERTUM_CERTIFICATE_SHA1 is set, Tauri signs the app, its uninstaller
+      # and both installers with the Certum cloud certificate through
+      # scripts/windows-sign.ps1, before it writes the updater signatures.
+      - name: Set up Windows signing
+        id: windows-signing
+        if: runner.os == 'Windows' && vars.CERTUM_CERTIFICATE_SHA1 != ''
+        shell: pwsh
+        env:
+          CERTUM_CERTIFICATE_SHA1: ${{ vars.CERTUM_CERTIFICATE_SHA1 }}
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          "CERTUM_CERTIFICATE_SHA1=$(($env:CERTUM_CERTIFICATE_SHA1 -replace '[^0-9A-Fa-f]', '').ToUpperInvariant())" >> $env:GITHUB_ENV
+          $version = '9.4.5.95'
+          $msi = Join-Path $env:RUNNER_TEMP 'SimplySignDesktop.msi'
+          Invoke-WebRequest "https://files.certum.eu/software/SimplySignDesktop/Windows/$version/SimplySignDesktop-$version-64-bit-en.msi" -OutFile $msi
+          if ((Get-FileHash $msi -Algorithm SHA256).Hash -ne '6309E8B46F1F4E786288E777AEF515A2C30D885165B71A21191E9941BADEBD6B') {
+            throw "SimplySign Desktop $version doesn't match the pinned SHA-256"
+          }
+          $msiexec = Start-Process msiexec.exe -ArgumentList '/i', "`"$msi`"", '/quiet', '/norestart' -Wait -PassThru
+          if ($msiexec.ExitCode -notin 0, 3010) { throw "SimplySign Desktop installation failed ($($msiexec.ExitCode))" }
+          # The certificate and the PIN remain available for the whole session, without dialogs.
+          $settings = 'HKCU:\Software\Certum\SimplySign'
+          New-Item $settings -Force | Out-Null
+          @{ Autostart = 0; RememberLastUserName = 0; UnregisterCertificatesOnDisconnect = 0; RememberPINinCSP = 1; ForgetPINinCSPonDisconnect = 1 }.GetEnumerator() |
+            ForEach-Object { Set-ItemProperty $settings -Name $_.Key -Value $_.Value -Type DWord }
+          $config = Join-Path $env:RUNNER_TEMP 'tauri.windows-signing.conf.json'
+          @{ bundle = @{ windows = @{ signCommand = @{
+            cmd = 'pwsh'
+            args = @('-NoProfile', '-File', (Join-Path $env:GITHUB_WORKSPACE 'scripts\windows-sign.ps1'), '%1')
+          } } } } | ConvertTo-Json -Depth 5 | Set-Content $config
+          "args=--config $config" >> $env:GITHUB_OUTPUT
+
       - name: Build and upload
         id: tauri
         uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
@@ -237,12 +269,38 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          CERTUM_USERNAME: ${{ steps.windows-signing.outcome == 'success' && secrets.CERTUM_USERNAME || '' }}
+          CERTUM_OTP_URI: ${{ steps.windows-signing.outcome == 'success' && secrets.CERTUM_OTP_URI || '' }}
         with:
           releaseId: ${{ needs.notes.outputs.release_id }}
           # The publish job writes latest.json once, after all builds; merging
           # it from parallel jobs can drop entries.
           uploadUpdaterJson: false
-          args: --config src-tauri/tauri.release.conf.json ${{ matrix.args }}
+          args: --config src-tauri/tauri.release.conf.json ${{ matrix.args }} ${{ steps.windows-signing.outputs.args }}
+
+      - name: Check the Windows signatures
+        if: steps.windows-signing.outcome == 'success'
+        shell: pwsh
+        env:
+          ARTIFACT_PATHS: ${{ steps.tauri.outputs.artifactPaths }}
+        run: |
+          $thumbprint = $env:CERTUM_CERTIFICATE_SHA1
+          $installers = @($env:ARTIFACT_PATHS | ConvertFrom-Json | Where-Object { $_ -match '(-setup\.exe|\.msi)$' })
+          if ($installers.Count -ne 2) { throw "Expected the setup .exe and the .msi among: $env:ARTIFACT_PATHS" }
+          # The files the installers put on disk are checked too.
+          $unpacked = Join-Path $env:RUNNER_TEMP 'unpacked'
+          $msi = $installers | Where-Object { $_ -like '*.msi' }
+          $setup = $installers | Where-Object { $_ -like '*-setup.exe' }
+          Start-Process msiexec.exe -ArgumentList '/a', "`"$msi`"", '/qn', "TARGETDIR=`"$unpacked\msi`"" -Wait
+          & 7z x $setup "-o$unpacked\nsis" -y | Out-Null
+          $files = $installers + @("$unpacked\msi\PFiles\Clipsa\clipsa.exe", "$unpacked\nsis\clipsa.exe", "$unpacked\nsis\uninstall.exe")
+          foreach ($file in $files) {
+            $signature = Get-AuthenticodeSignature $file
+            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $thumbprint) {
+              throw "$file isn't signed with $thumbprint (status $($signature.Status))"
+            }
+            Write-Host "$($file.Substring($file.LastIndexOf('\') + 1)): $($signature.SignerCertificate.Subject)"
+          }
 
       # Tauri notarizes and staples the .app, then wraps it in a DMG that is only
       # signed. Notarize and staple the DMG too, so Gatekeeper accepts the

@@ -81,6 +81,8 @@ Triggered by the tag `vX.Y.Z`. It can also be re-run by hand (`workflow_dispatch
    Each job runs `tauri-apps/tauri-action` (v1) with `--config src-tauri/tauri.release.conf.json` and uploads installers, updater bundles and `.sig` files into that draft (`releaseId`). The jobs don't touch `latest.json` (`uploadUpdaterJson: false`): when parallel jobs each looked for the draft or merged their entry into a shared `latest.json`, they raced (0.1.3 ended up with two drafts).
 
    On macOS, Tauri notarizes and staples the `.app` but only signs the DMG around it. The next step submits the DMG to Apple's notary service, staples the ticket and replaces the uploaded DMG, so `spctl -a -vvv -t install Clipsa_<version>_<arch>.dmg` reports `Notarized Developer ID`. The first notarizations for a new team can take an hour.
+
+   On Windows, once the Certum certificate is set up ([Windows signing](#windows-signing)), the job installs SimplySign Desktop and Tauri signs `clipsa.exe`, the NSIS uninstaller and both installers through `scripts/windows-sign.ps1` before it writes their updater signatures. A last step unpacks both installers and fails the build unless the installers and the `clipsa.exe` and `uninstall.exe` inside them carry a valid signature from that certificate.
 3. **publish**: runs only if every build succeeded. It attaches `SHA256SUMS` for the installers the website links to (`node scripts/build-site.mjs --assets`) and fails if any of them is missing, so a renamed bundle can't break a download page. It creates a signed build provenance attestation for those installers (`gh attestation verify <file> -R mordamax/clipsa`). It renders the Homebrew cask from `packaging/homebrew/clipsa.rb.in` with the DMG checksums from `SHA256SUMS` and attaches `clipsa.rb`. Then it generates `latest.json` once with `scripts/updater-manifest.sh` from the `.sig` files in the release: every platform is required, the `notes` field is the changelog section, and URLs are the regular `github.com/…/releases/download/<tag>/<file>` ones (not `api.github.com` asset URLs, which count against GitHub's anonymous limit of 60 requests per hour per IP). Then it makes the draft public (`gh release edit --draft=false --latest`). Releases are **immutable** once published (repository setting), which is why everything is attached before this point. From then on `https://github.com/mordamax/clipsa/releases/latest/download/latest.json` serves the new version to the in-app updater. Finally it starts the website deploy and the [Mac App Store workflow](#mac-app-store) for the tag, which waits for the maintainer's approval.
 4. **homebrew**: gets a one-hour token from the clipsa-release-bot GitHub App, limited to `mordamax/homebrew-tap` with `contents: write`, and pushes `clipsa.rb` there (`brew install --cask mordamax/tap/clipsa`).
 
@@ -115,6 +117,9 @@ Release secrets live in the GitHub environment **`release`** (Settings → Envir
 | `APPLE_API_PRIVATE_KEY` | secret | Required. Contents of that key's `AuthKey_<KEYID>.p8` |
 | `HOMEBREW_APP_CLIENT_ID` | variable | Required for the **homebrew** job. Client ID of the clipsa-release-bot GitHub App |
 | `HOMEBREW_APP_PRIVATE_KEY` | secret | Required for the **homebrew** job. A private key (`.pem`) of that App |
+| `CERTUM_USERNAME` | secret | Windows signing. E-mail address of the SimplySign account |
+| `CERTUM_OTP_URI` | secret | Windows signing. The whole `otpauth://totp/…` URI behind the SimplySign enrolment QR code |
+| `CERTUM_CERTIFICATE_SHA1` | variable | Windows signing. SHA-1 thumbprint of the code signing certificate. Without it the Windows installers are published unsigned |
 
 `GITHUB_TOKEN` is provided automatically; the default is read-only and only the jobs that upload to the release get `contents: write`.
 
@@ -122,7 +127,20 @@ The **Release PR** workflow uses its own environment, **`release-pr`**, which ac
 
 macOS releases must be signed with a Developer ID and notarized; the workflow fails before building if any required Apple secret is missing. A stable signing identity is what lets users click "Always Allow" for keychain access and grant Accessibility once: macOS ties both to the code signature, so unsigned builds would re-prompt after every update. (The Tauri bundler treats an Apple variable set to an empty string as configured, so the workflow exports them only after this check.)
 
-Windows installers are not code-signed; SmartScreen may warn until the app builds reputation.
+### Windows signing
+
+Once set up, the Windows binaries and installers are signed with a Certum "Open Source Code Signing in the Cloud" certificate, issued to "Open Source Developer, Maksym Hlukhovtsov". Until then they are published unsigned. Certum revokes this kind of certificate if it signs commercially distributed software, so a paid edition anywhere would need a standard code signing certificate instead. SmartScreen may still warn about new versions until the certificate builds reputation.
+
+The private key stays in Certum's cloud HSM. SimplySign Desktop logs in with the account name and a one-time code and then makes the certificate available to `signtool` on the runner. `scripts/windows-sign.ps1` generates the code from the enrolment URI, so the account name and that URI are all it needs: treat the URI like a password.
+
+One-time setup:
+
+1. Buy "Open Source Code Signing in the Cloud" at shop.certum.eu and activate it: identity verification, a utility bill in your name and the project URL (https://github.com/mordamax/clipsa).
+2. When SimplySign shows the QR code for the mobile app, keep the text of the QR code (`zbarimg qr.png` reads it from a screenshot) and scan it with the SimplySign app too. The text is the `CERTUM_OTP_URI`. If the QR code is gone, issue a new one in the Certum panel; the old one stops working.
+3. Download the certificate (`.cer`) from the Certum panel and take its thumbprint: `openssl x509 -inform der -in cert.cer -noout -fingerprint -sha1 | cut -d= -f2` (drop `-inform der` for a PEM file). That is the `CERTUM_CERTIFICATE_SHA1`.
+4. In the GitHub environment `release`, add the two secrets and the variable listed above.
+
+The certificate is valid for a year. After renewing it, update `CERTUM_CERTIFICATE_SHA1`.
 
 ## Website (Cloudflare Pages)
 
