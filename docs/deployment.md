@@ -142,6 +142,14 @@ Previews: a pull request that changes `site/` gets a preview at `https://pr-<num
 
 Traffic statistics come from Cloudflare's network (Analytics in the Cloudflare dashboard: requests, visitors, countries, bandwidth). Keep Cloudflare Web Analytics (the JavaScript beacon) off unless the privacy policy and CSP are updated with it; download counts come from GitHub (`pnpm stats`).
 
+The site isn't offered in Russia:
+
+- A WAF custom rule on the `clipsa.dev` zone (Security → WAF → Custom rules) blocks requests matching `(ip.src.country eq "RU" and http.request.uri.path ne "/robots.txt")`. Yandex's crawler gets the same 403, which removes the pages from its index.
+- A Bulk Redirect (account level; preserve query string, subpath matching, preserve path suffix) sends `clipsa-bhi.pages.dev` to `https://clipsa.dev`, so the WAF rule also applies to the Pages hostname. Other `*.clipsa-bhi.pages.dev` hostnames, PR previews and per-deployment URLs, aren't redirected and remain reachable from Russia.
+- `site/robots.txt` disallows the Yandex and Mail.ru crawlers. The WAF rule exempts it, so those crawlers can read it.
+
+The README and the site's download buttons go through `clipsa.dev/download/…`, so they are blocked too. Direct GitHub Releases URLs, the in-app updater and Homebrew download from GitHub, which can't be limited by country. The Mac App Store edition excludes Russia under Pricing and Availability in App Store Connect.
+
 ## Mac App Store
 
 The App Store edition is built from the same code with the overlay `src-tauri/tauri.appstore.conf.json`. It sets `build.features: ["app-store"]`, which replaces the base `["self-update"]`, so the updater plugin is not compiled in. It also sets `bundle.category: "Utility"`, `minimumSystemVersion: "13.0"`, the sandbox entitlements, the provisioning profile and `src-tauri/appstore/Info.plist`, which is merged into the bundle's Info.plist. The upload workflow is `.github/workflows/appstore.yml`. It follows the [Tauri App Store guide](https://v2.tauri.app/distribute/app-store/).
