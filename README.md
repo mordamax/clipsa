@@ -16,6 +16,8 @@ Everything you copy, searchable and one keystroke away. Encrypted on your device
 
 [**Download**](https://clipsa.dev/#download) · [Website](https://clipsa.dev) · [Compare with Maccy, Paste, Raycast…](https://clipsa.dev/compare) · [Changelog](https://clipsa.dev/changelog)
 
+<sub>If Clipsa is useful to you, a ⭐ on GitHub helps others find it.</sub>
+
 <br>
 
 <img src="site/assets/app-picker.webp" alt="The Clipsa quick picker: pinned snippets on top, today's copies below with ⌘1–⌘9 shortcuts, and a preview of the selected image" width="760">
