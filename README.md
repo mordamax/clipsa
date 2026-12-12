@@ -20,7 +20,7 @@ Everything you copy, searchable and one keystroke away. Encrypted on your device
 
 <br>
 
-<img src="site/assets/app-picker.webp" alt="The Clipsa quick picker: pinned snippets on top, today's copies below with ⌘1–⌘9 shortcuts, and a preview of the selected image" width="760">
+<img src="docs/picker.gif" alt="The Clipsa quick picker: moving through pinned snippets and today's copies with the arrow keys, typing to filter the history, and switching to the Images filter" width="760">
 
 <sub>The quick picker. Press <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>V</kbd> anywhere, type to filter, <kbd>Enter</kbd> to paste into the app you were using.</sub>
 
