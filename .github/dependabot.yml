@@ -1,12 +1,20 @@
 version: 2
 
-# One pull request per ecosystem and week, majors included, so updates are
-# reviewed and tested together instead of as a stream of single-package PRs.
+# One pull request a week for the GitHub Actions and one for the app (Rust and
+# npm together), majors included, so updates are reviewed and tested together
+# instead of as a stream of single-package PRs. The app's Rust crates and npm
+# packages share one PR because Tauri's crates and its @tauri-apps packages must
+# stay on the same minor version (`tauri build` fails otherwise; CI checks it).
 # If one update in a group can't land yet, keep the rest moving with
 # `@dependabot ignore <dependency> major version` (or `minor version`) on the PR.
-# Security updates are grouped the same way but arrive as soon as they exist.
+# Security updates are grouped per ecosystem and arrive as soon as they exist.
 # The cooldown skips versions younger than a week, which keeps freshly published
 # (and occasionally hijacked) releases out of the build for a while.
+multi-ecosystem-groups:
+  app:
+    schedule:
+      interval: weekly
+
 updates:
   - package-ecosystem: github-actions
     directory: /
@@ -20,8 +28,8 @@ updates:
 
   - package-ecosystem: cargo
     directory: /src-tauri
-    schedule:
-      interval: weekly
+    multi-ecosystem-group: app
+    patterns: ['*']
     cooldown:
       default-days: 7
     ignore:
@@ -31,16 +39,14 @@ updates:
       - dependency-name: windows-future
         versions: ['>=0.100']
     groups:
-      cargo:
-        patterns: ['*']
       cargo-security:
         applies-to: security-updates
         patterns: ['*']
 
   - package-ecosystem: npm
     directory: /
-    schedule:
-      interval: weekly
+    multi-ecosystem-group: app
+    patterns: ['*']
     cooldown:
       default-days: 7
     ignore:
@@ -50,8 +56,6 @@ updates:
       - dependency-name: typescript
         versions: ['>=7']
     groups:
-      npm:
-        patterns: ['*']
       npm-security:
         applies-to: security-updates
         patterns: ['*']

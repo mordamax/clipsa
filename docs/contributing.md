@@ -30,6 +30,7 @@ pnpm check                      # Svelte / TypeScript
 pnpm build                      # builds the SPA into build/ (needed before cargo commands on a clean checkout)
 pnpm site --check               # site pages generated from CHANGELOG.md are current (pnpm site to fix)
 node scripts/check-changes.mjs  # release notes in .changes/ are valid
+node scripts/check-tauri-versions.mjs  # Tauri crates and @tauri-apps packages are on the same minor version
 cd src-tauri
 cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings
@@ -64,7 +65,7 @@ cargo +nightly fuzz run settings fuzz/artifacts/settings/<crash file>   # reprod
 
 **Release notes:** if users will notice your change, add a note in `.changes/` describing what changes for them (see [`.changes/README.md`](../.changes/README.md)). Don't edit `CHANGELOG.md`; the release PR writes it from the notes.
 
-Dependabot opens one grouped PR per ecosystem (GitHub Actions, Cargo, npm) each week, majors included; see `.github/dependabot.yml`.
+Dependabot opens two grouped PRs each week, majors included: one for GitHub Actions and one for the app's Cargo and npm dependencies together, so Tauri's crates and `@tauri-apps` packages move in the same PR; see `.github/dependabot.yml`.
 
 ## Releases
 
