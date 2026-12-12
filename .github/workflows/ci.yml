@@ -22,7 +22,8 @@ jobs:
   # site/changelog.html and the version on the site are generated from
   # CHANGELOG.md (scripts/build-site.mjs) and committed; this catches a
   # forgotten `pnpm site`. It also checks the release notes waiting in
-  # .changes/ and lists them in the job summary.
+  # .changes/ and lists them in the job summary, and that the Tauri crates and
+  # npm packages are on matching versions, which `tauri build` requires.
   site:
     name: Site
     runs-on: ubuntu-latest
@@ -34,6 +35,8 @@ jobs:
         run: node scripts/build-site.mjs --check
       - name: Release notes are valid
         run: node scripts/check-changes.mjs
+      - name: Tauri crates and npm packages match
+        run: node scripts/check-tauri-versions.mjs
 
   check:
     name: Check (${{ matrix.os }})
