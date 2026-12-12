@@ -76,11 +76,11 @@ arboard = { version = "3.7", features = ["wayland-data-control"] }
 dbus-secret-service = { version = "4.1", features = ["crypto-rust"] }
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["Security_Credentials_UI", "Win32_Foundation", "Win32_System_WinRT", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.101", features = ["Security_Credentials_UI", "Win32_Foundation", "Win32_System_WinRT", "Win32_UI_WindowsAndMessaging"] }
 # Must share windows-core with `windows` 0.62 (windows-future 0.100 needs the
 # unpublished `windows` 0.100).
 windows-future = "0.3"
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_System_DataExchange",
     "Win32_System_Threading",
