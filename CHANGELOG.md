@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.7] - 2026-12-12
+
+### Added
+
+- Settings → About has a link to star Clipsa on GitHub. ([#62](https://github.com/mordamax/clipsa/pull/62))
+
 ## [0.1.6] - 2026-11-22
 
 ### Fixed
