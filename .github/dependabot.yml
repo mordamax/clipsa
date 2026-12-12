@@ -32,12 +32,6 @@ updates:
     patterns: ['*']
     cooldown:
       default-days: 7
-    ignore:
-      # windows-future 0.100 needs windows-core 0.100, but the `windows` crate
-      # (0.62, Windows Hello in platform.rs) still uses windows-future 0.3 and no
-      # `windows` 0.100 is published. Drop this once it is.
-      - dependency-name: windows-future
-        versions: ['>=0.100']
     groups:
       cargo-security:
         applies-to: security-updates
