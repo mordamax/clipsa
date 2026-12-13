@@ -264,6 +264,7 @@
     selected = 0;
     // Every opening starts with an empty search, not the previous one.
     search = '';
+    filter = '';
     clearTimeout(searchTimer);
     await refreshLockState();
     if (!$lockState.locked) {
