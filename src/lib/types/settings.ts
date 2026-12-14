@@ -1,4 +1,5 @@
 export type Theme = 'light' | 'dark' | 'system';
+export type Language = 'en' | 'uk';
 
 export interface AppSettings {
   /** 10..=100000; oldest (by last use) items are pruned beyond this. */
@@ -12,6 +13,7 @@ export interface AppSettings {
   excluded_apps: string[];
   capture_images: boolean;
   theme: Theme;
+  language: Language;
   compact_mode: boolean;
   show_timestamps: boolean;
   /** 10..=200 */
@@ -45,6 +47,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   excluded_apps: [],
   capture_images: true,
   theme: 'system',
+  language: 'en',
   compact_mode: false,
   show_timestamps: true,
   items_per_page: 50,

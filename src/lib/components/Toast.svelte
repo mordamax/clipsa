@@ -1,6 +1,7 @@
 <script lang="ts">
   import { fly } from 'svelte/transition';
   import Icon from './Icon.svelte';
+  import { t } from '#lib/i18n/index.ts';
   import { dismissToast, toast } from '#lib/stores/toast.ts';
 </script>
 
@@ -25,7 +26,7 @@
         </span>
         <span class="min-w-0 wrap-break-word">{$toast.message}</span>
         {#if $toast.kind === 'error'}
-          <button type="button" class="icon-btn-sm -mr-1.5 h-6 w-6" aria-label="Dismiss" on:click={dismissToast}>
+          <button type="button" class="icon-btn-sm -mr-1.5 h-6 w-6" aria-label={$t.common.dismiss} on:click={dismissToast}>
             <Icon name="x" size={12} />
           </button>
         {/if}

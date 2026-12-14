@@ -12,6 +12,14 @@ pub enum Theme {
     System,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    #[default]
+    En,
+    Uk,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppSettings {
@@ -22,6 +30,7 @@ pub struct AppSettings {
     pub excluded_apps: Vec<String>,
     pub capture_images: bool,
     pub theme: Theme,
+    pub language: Language,
     pub compact_mode: bool,
     pub show_timestamps: bool,
     pub items_per_page: u32,
@@ -59,6 +68,7 @@ impl Default for AppSettings {
             excluded_apps: Vec::new(),
             capture_images: true,
             theme: Theme::System,
+            language: Language::En,
             compact_mode: false,
             show_timestamps: true,
             items_per_page: 50,
@@ -195,7 +205,18 @@ mod tests {
         assert!(base.merged(json!({ "max_items": 5 })).is_err());
         assert!(base.merged(json!({ "items_per_page": 500 })).is_err());
         assert!(base.merged(json!({ "theme": "neon" })).is_err());
+        assert!(base.merged(json!({ "language": "fr" })).is_err());
         assert!(base.merged(json!([])).is_err());
+    }
+
+    #[test]
+    fn merge_accepts_supported_languages() {
+        let uk = AppSettings::default()
+            .merged(json!({ "language": "uk" }))
+            .unwrap();
+        assert_eq!(uk.language, Language::Uk);
+        let en = uk.merged(json!({ "language": "en" })).unwrap();
+        assert_eq!(en.language, Language::En);
     }
 
     #[cfg(feature = "self-update")]

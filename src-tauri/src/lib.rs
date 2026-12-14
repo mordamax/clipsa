@@ -28,7 +28,7 @@ use crypto::{CryptoManager, KeyStore};
 use error::{ClipsaError, ClipsaResult};
 use lock::{AppLock, LockState};
 use platform::{Permissions, Platform};
-use settings::AppSettings;
+use settings::{AppSettings, Language};
 use storage::ClipboardStorage;
 
 const MAIN_WINDOW: &str = "main";
@@ -228,11 +228,20 @@ fn initialize(app: &AppHandle) -> ClipsaResult<()> {
     let platform = Arc::new(Platform::new());
 
     let initial = settings.read().unwrap_or_else(|p| p.into_inner()).clone();
-    let tray = build_tray(app, &initial)?;
     #[cfg(target_os = "macos")]
-    if let Err(e) = install_app_menu(app) {
-        warn!("Could not add Settings to the app menu: {e}");
-    }
+    let app_settings = match install_app_menu(app, initial.language) {
+        Ok(item) => item,
+        Err(e) => {
+            warn!("Could not add Settings to the app menu: {e}");
+            None
+        }
+    };
+    let tray = build_tray(
+        app,
+        &initial,
+        #[cfg(target_os = "macos")]
+        app_settings,
+    )?;
 
     let lock = Arc::new(AppLock::new(initial.app_lock && platform.auth_supported()));
     app.manage(AppState {
@@ -259,7 +268,7 @@ fn initialize(app: &AppHandle) -> ClipsaResult<()> {
 
     spawn_lock_timer(app.clone());
     #[cfg(feature = "self-update")]
-    updater::create_window(app);
+    updater::create_window(app, initial.language);
 
     // Started at login: stay in the tray. Otherwise (or before the first-run
     // screen was completed) show the main window.
@@ -320,6 +329,10 @@ fn retry_while_locked(
 /// keychain errors) and Quit.
 fn show_key_error(app: &AppHandle, e: ClipsaError) {
     error!("Could not load the encryption key: {e}");
+    let lang = app
+        .try_state::<AppState>()
+        .map(|s| s.settings().language)
+        .unwrap_or_default();
     let windows: Vec<_> = app
         .webview_windows()
         .into_values()
@@ -330,15 +343,23 @@ fn show_key_error(app: &AppHandle, e: ClipsaError) {
     }
     // Nothing has been set up yet when the key fails, so retrying is safe.
     let retryable = matches!(e, ClipsaError::KeyManagement(_));
+    let (title, retry_label, quit_label) = match lang {
+        Language::En => ("Clipsa could not open your history", "Try Again", "Quit"),
+        Language::Uk => (
+            "Clipsa не вдалося відкрити вашу історію",
+            "Спробувати ще раз",
+            "Вийти",
+        ),
+    };
     let buttons = if retryable {
-        MessageDialogButtons::OkCancelCustom("Try Again".into(), "Quit".into())
+        MessageDialogButtons::OkCancelCustom(retry_label.into(), quit_label.into())
     } else {
-        MessageDialogButtons::OkCustom("Quit".into())
+        MessageDialogButtons::OkCustom(quit_label.into())
     };
     let handle = app.clone();
     app.dialog()
-        .message(key_error_message(&e))
-        .title("Clipsa could not open your history")
+        .message(key_error_message(&e, lang))
+        .title(title)
         .kind(MessageDialogKind::Error)
         .buttons(buttons)
         .show(move |try_again| {
@@ -356,14 +377,22 @@ fn show_key_error(app: &AppHandle, e: ClipsaError) {
         });
 }
 
-fn key_error_message(e: &ClipsaError) -> String {
+fn key_error_message(e: &ClipsaError, lang: Language) -> String {
     match e {
-        ClipsaError::KeyManagement(detail) => format!(
-            "Clipsa could not access its encryption key in the system keychain, \
-             so it can't open your history. Nothing has been changed or deleted.\n\n\
-             Click Try Again, then choose \"Always Allow\" if macOS asks for \
-             keychain access.\n\nDetails: {detail}"
-        ),
+        ClipsaError::KeyManagement(detail) => match lang {
+            Language::En => format!(
+                "Clipsa could not access its encryption key in the system keychain, \
+                 so it can't open your history. Nothing has been changed or deleted.\n\n\
+                 Click Try Again, then choose \"Always Allow\" if macOS asks for \
+                 keychain access.\n\nDetails: {detail}"
+            ),
+            Language::Uk => format!(
+                "Clipsa не вдалося отримати доступ до ключа шифрування в системному сховищі ключів, \
+                 тому історію неможливо відкрити. Нічого не змінено та не видалено.\n\n\
+                 Натисніть «Спробувати ще раз» і виберіть «Завжди дозволяти», якщо macOS запитає \
+                 доступ до в'язки ключів.\n\nДеталі: {detail}"
+            ),
+        },
         other => format!("{other}"),
     }
 }
@@ -444,18 +473,62 @@ fn spawn_lock_timer(app: AppHandle) {
         .expect("failed to spawn lock timer thread");
 }
 
+struct TrayLabels {
+    open: &'static str,
+    picker: &'static str,
+    pause_monitoring: &'static str,
+    resume_monitoring: &'static str,
+    settings: &'static str,
+    #[cfg(feature = "self-update")]
+    check_updates: &'static str,
+    quit: &'static str,
+}
+
+fn tray_labels(lang: Language) -> TrayLabels {
+    match lang {
+        Language::En => TrayLabels {
+            open: "Open Clipsa",
+            picker: "Quick picker",
+            pause_monitoring: "Pause monitoring",
+            resume_monitoring: "Resume monitoring",
+            settings: "Settings…",
+            #[cfg(feature = "self-update")]
+            check_updates: "Check for Updates…",
+            quit: "Quit Clipsa",
+        },
+        Language::Uk => TrayLabels {
+            open: "Відкрити Clipsa",
+            picker: "Швидкий вибір",
+            pause_monitoring: "Призупинити відстеження",
+            resume_monitoring: "Відновити відстеження",
+            settings: "Налаштування…",
+            #[cfg(feature = "self-update")]
+            check_updates: "Перевірити оновлення…",
+            quit: "Вийти з Clipsa",
+        },
+    }
+}
+
 fn monitoring_label(settings: &AppSettings) -> &'static str {
+    let labels = tray_labels(settings.language);
     if settings.enable_monitoring {
-        "Pause monitoring"
+        labels.pause_monitoring
     } else {
-        "Resume monitoring"
+        labels.resume_monitoring
     }
 }
 
 /// Tray items whose text or shortcut follows the settings.
 struct TrayItems {
-    monitoring: MenuItem<Wry>,
+    open: MenuItem<Wry>,
     picker: MenuItem<Wry>,
+    monitoring: MenuItem<Wry>,
+    settings: MenuItem<Wry>,
+    #[cfg(feature = "self-update")]
+    check_updates: MenuItem<Wry>,
+    quit: MenuItem<Wry>,
+    #[cfg(target_os = "macos")]
+    app_settings: Option<MenuItem<Wry>>,
 }
 
 impl TrayItems {
@@ -467,22 +540,42 @@ impl TrayItems {
             let _ = self.picker.set_accelerator(None::<&str>);
         }
     }
+
+    fn apply_language(&self, settings: &AppSettings) {
+        let labels = tray_labels(settings.language);
+        let _ = self.open.set_text(labels.open);
+        let _ = self.picker.set_text(labels.picker);
+        let _ = self.monitoring.set_text(monitoring_label(settings));
+        let _ = self.settings.set_text(labels.settings);
+        #[cfg(feature = "self-update")]
+        let _ = self.check_updates.set_text(labels.check_updates);
+        let _ = self.quit.set_text(labels.quit);
+        #[cfg(target_os = "macos")]
+        if let Some(item) = &self.app_settings {
+            let _ = item.set_text(labels.settings);
+        }
+    }
 }
 
-fn build_tray(app: &AppHandle, settings: &AppSettings) -> ClipsaResult<TrayItems> {
+fn build_tray(
+    app: &AppHandle,
+    settings: &AppSettings,
+    #[cfg(target_os = "macos")] app_settings: Option<MenuItem<Wry>>,
+) -> ClipsaResult<TrayItems> {
     let tauri_err = |e: tauri::Error| ClipsaError::ApplicationStartup(e.to_string());
     let item = |id: &str, text: &str| {
         MenuItem::with_id(app, id, text, true, None::<&str>).map_err(tauri_err)
     };
     let separator = || PredefinedMenuItem::separator(app).map_err(tauri_err);
+    let labels = tray_labels(settings.language);
 
-    let open = item("open", "Open Clipsa")?;
-    let picker = item("picker", "Quick picker")?;
+    let open = item("open", labels.open)?;
+    let picker = item("picker", labels.picker)?;
     let monitoring = item("monitoring", monitoring_label(settings))?;
-    let settings_item = item("settings", "Settings…")?;
+    let settings_item = item("settings", labels.settings)?;
     #[cfg(feature = "self-update")]
-    let check_updates = item("check_updates", "Check for Updates…")?;
-    let quit = item("quit", "Quit Clipsa")?;
+    let check_updates = item("check_updates", labels.check_updates)?;
+    let quit = item("quit", labels.quit)?;
     let (separator1, separator2, separator3) = (separator()?, separator()?, separator()?);
 
     let mut items: Vec<&dyn IsMenuItem<Wry>> = vec![
@@ -536,7 +629,17 @@ fn build_tray(app: &AppHandle, settings: &AppSettings) -> ClipsaResult<TrayItems
     }
     tray.build(app).map_err(tauri_err)?;
 
-    let items = TrayItems { monitoring, picker };
+    let items = TrayItems {
+        open,
+        picker,
+        monitoring,
+        settings: settings_item,
+        #[cfg(feature = "self-update")]
+        check_updates,
+        quit,
+        #[cfg(target_os = "macos")]
+        app_settings,
+    };
     items.show_hotkey(&settings.global_hotkey);
     Ok(items)
 }
@@ -545,17 +648,25 @@ fn build_tray(app: &AppHandle, settings: &AppSettings) -> ClipsaResult<TrayItems
 /// "Settings… ⌘," after "About Clipsa", where Mac apps keep it. The tray's menu
 /// handler receives this item's events too.
 #[cfg(target_os = "macos")]
-fn install_app_menu(app: &AppHandle) -> tauri::Result<()> {
+fn install_app_menu(app: &AppHandle, lang: Language) -> tauri::Result<Option<MenuItem<Wry>>> {
     use tauri::menu::MenuItemKind;
     let menu = Menu::default(app)?;
+    let mut settings_item = None;
     if let Some(MenuItemKind::Submenu(app_menu)) = menu.items()?.into_iter().next() {
-        let settings = MenuItem::with_id(app, "settings", "Settings…", true, Some("CmdOrCtrl+,"))?;
+        let settings = MenuItem::with_id(
+            app,
+            "settings",
+            tray_labels(lang).settings,
+            true,
+            Some("CmdOrCtrl+,"),
+        )?;
         // Default: About, separator, Services, …; Settings goes in its own group.
         app_menu.insert(&settings, 2)?;
         app_menu.insert(&PredefinedMenuItem::separator(app)?, 3)?;
+        settings_item = Some(settings);
     }
     app.set_menu(menu)?;
-    Ok(())
+    Ok(settings_item)
 }
 
 fn show_main_window(app: &AppHandle) {
@@ -671,9 +782,11 @@ fn apply_settings_patch(
     // Turning the lock on proves the OS prompt works for this user first, so
     // nobody can lock themselves out by enabling it.
     if new.app_lock && !old.app_lock {
-        state
-            .lock
-            .authenticate(&state.platform, "turn on the Clipsa app lock")?;
+        let reason = match new.language {
+            Language::En => "turn on the Clipsa app lock",
+            Language::Uk => "увімкнути блокування Clipsa",
+        };
+        state.lock.authenticate(&state.platform, reason)?;
     }
 
     let hotkey_changed = new.global_hotkey != old.global_hotkey;
@@ -703,7 +816,15 @@ fn apply_settings_patch(
     }
     *state.settings.write().unwrap_or_else(|p| p.into_inner()) = new.clone();
 
-    let _ = state.tray.monitoring.set_text(monitoring_label(&new));
+    if new.language != old.language {
+        state.tray.apply_language(&new);
+        #[cfg(feature = "self-update")]
+        if let Some(window) = app.get_webview_window(updater::WINDOW) {
+            let _ = window.set_title(updater::window_title(new.language));
+        }
+    } else if new.enable_monitoring != old.enable_monitoring {
+        let _ = state.tray.monitoring.set_text(monitoring_label(&new));
+    }
     if hotkey_changed {
         state.tray.show_hotkey(&new.global_hotkey);
     }
@@ -998,7 +1119,11 @@ fn get_lock_state(state: tauri::State<'_, AppState>) -> LockState {
 
 #[tauri::command(async, rename_all = "snake_case")]
 fn unlock(app: AppHandle, state: tauri::State<'_, AppState>) -> CommandResult<LockState> {
-    to_command(state.lock.unlock(&state.platform))?;
+    let reason = match state.settings().language {
+        Language::En => "unlock your clipboard history",
+        Language::Uk => "розблокувати історію буфера обміну",
+    };
+    to_command(state.lock.unlock(&state.platform, reason))?;
     Ok(emit_lock_state(&app, &state))
 }
 

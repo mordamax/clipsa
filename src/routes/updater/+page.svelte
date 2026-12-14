@@ -6,6 +6,7 @@
   import { relaunch } from '@tauri-apps/plugin-process';
   import type { Update } from '@tauri-apps/plugin-updater';
   import appIcon from '../../../src-tauri/icons/128x128@2x.png';
+  import { t } from '#lib/i18n/index.ts';
   import { buildInfo, buildInfoLoaded, ensureBuildInfo } from '#lib/stores/build.ts';
   import { ensureSettings, settings, settingsLoaded } from '#lib/stores/settings.ts';
   import {
@@ -143,7 +144,7 @@
       await downloadAndInstall(update, (fraction) => (progress = fraction));
       await relaunch();
     } catch (err) {
-      errorText = `Update failed: ${errorMessage(err)}`;
+      errorText = $t.updater.updateFailed(errorMessage(err));
     } finally {
       installing = false;
       progress = null;
@@ -226,7 +227,7 @@
 </script>
 
 <svelte:head>
-  <title>Software Update</title>
+  <title>{$t.updater.title}</title>
 </svelte:head>
 
 <svelte:window on:keydown={onKeydown} />
@@ -236,21 +237,21 @@
 
   <div class="flex min-w-0 flex-1 flex-col">
     {#if view === 'available' && update}
-      <p class="eyebrow">Software update</p>
-      <h1 class="mt-1 text-base font-semibold">A new version of Clipsa is available!</h1>
+      {@const desc = $t.updater.availableDesc(update.version, update.currentVersion || currentVersion)}
+      <p class="eyebrow">{$t.updater.eyebrow}</p>
+      <h1 class="mt-1 text-base font-semibold">{$t.updater.availableTitle}</h1>
       <p class="mt-1 text-sm text-muted">
-        Clipsa <span class="font-medium text-fg">{update.version}</span> is now available — you have
-        {update.currentVersion || currentVersion}. Would you like to download it now?
+        {desc.before}<span class="font-medium text-fg">{desc.version}</span>{desc.middle}
       </p>
 
-      <p class="group-label mt-4">Release notes</p>
+      <p class="group-label mt-4">{$t.updater.releaseNotes}</p>
       <div
         class="release-notes mt-1.5 min-h-0 flex-1 select-text overflow-y-auto rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-fg-2"
       >
         {#if notesHtml}
           {@html notesHtml}
         {:else}
-          <p class="text-muted">No release notes were provided for this version.</p>
+          <p class="text-muted">{$t.updater.noReleaseNotes}</p>
         {/if}
       </div>
 
@@ -262,7 +263,7 @@
           disabled={installing}
           on:change={(e) => setAutoInstall(e.currentTarget)}
         />
-        Automatically download and install updates in the future
+        {$t.updater.autoInstall}
       </label>
 
       {#if installing}
@@ -277,8 +278,8 @@
               ></div>
             {/if}
           </div>
-          <span class="w-24 text-right text-xs tabular-nums text-muted">
-            {progress === null ? 'Downloading…' : progress >= 1 ? 'Installing…' : `${Math.round(progress * 100)}%`}
+          <span class="w-28 text-right text-xs tabular-nums text-muted">
+            {progress === null ? $t.updater.downloading : progress >= 1 ? $t.updater.installing : `${Math.round(progress * 100)}%`}
           </span>
         </div>
       {/if}
@@ -287,35 +288,35 @@
       {/if}
 
       <div class="mt-4 flex items-center justify-between gap-2">
-        <button type="button" class="btn-ghost" disabled={installing} on:click={skipVersion}>Skip This Version</button>
+        <button type="button" class="btn-ghost" disabled={installing} on:click={skipVersion}>{$t.updater.skipVersion}</button>
         <div class="flex gap-2">
-          <button type="button" class="btn-secondary" disabled={installing} on:click={remindLater}>Remind Me Later</button>
-          <button type="button" class="btn-primary" disabled={installing} on:click={install}>Install Update</button>
+          <button type="button" class="btn-secondary" disabled={installing} on:click={remindLater}>{$t.updater.remindLater}</button>
+          <button type="button" class="btn-primary" disabled={installing} on:click={install}>{$t.updater.installUpdate}</button>
         </div>
       </div>
     {:else if view === 'checking'}
-      <p class="eyebrow">Software update</p>
-      <h1 class="mt-1 text-base font-semibold">Checking for updates…</h1>
+      <p class="eyebrow">{$t.updater.eyebrow}</p>
+      <h1 class="mt-1 text-base font-semibold">{$t.updater.checkingTitle}</h1>
       <div class="mt-4 h-1.5 overflow-hidden rounded-full bg-fg/10">
         <div class="h-full w-1/3 animate-pulse rounded-full bg-linear-to-r/srgb from-accent to-cyan"></div>
       </div>
       <div class="mt-auto flex justify-end">
-        <button type="button" class="btn-secondary" on:click={close}>Cancel</button>
+        <button type="button" class="btn-secondary" on:click={close}>{$t.common.cancel}</button>
       </div>
     {:else if view === 'up-to-date'}
-      <p class="eyebrow">Software update</p>
-      <h1 class="mt-1 text-base font-semibold">You’re up to date!</h1>
-      <p class="mt-1 text-sm text-muted">Clipsa {currentVersion} is the newest version.</p>
+      <p class="eyebrow">{$t.updater.eyebrow}</p>
+      <h1 class="mt-1 text-base font-semibold">{$t.updater.upToDateTitle}</h1>
+      <p class="mt-1 text-sm text-muted">{$t.updater.upToDateDesc(currentVersion)}</p>
       <div class="mt-auto flex justify-end">
-        <button type="button" class="btn-primary" on:click={close}>OK</button>
+        <button type="button" class="btn-primary" on:click={close}>{$t.common.ok}</button>
       </div>
     {:else if view === 'error'}
-      <p class="eyebrow">Software update</p>
-      <h1 class="mt-1 text-base font-semibold">Update check failed</h1>
+      <p class="eyebrow">{$t.updater.eyebrow}</p>
+      <h1 class="mt-1 text-base font-semibold">{$t.updater.errorTitle}</h1>
       <p class="notice-danger mt-2 wrap-break-word" role="alert">{errorText}</p>
       <div class="mt-auto flex justify-end gap-2">
-        <button type="button" class="btn-secondary" on:click={() => runCheck(true)}>Try Again</button>
-        <button type="button" class="btn-primary" on:click={close}>OK</button>
+        <button type="button" class="btn-secondary" on:click={() => runCheck(true)}>{$t.common.tryAgain}</button>
+        <button type="button" class="btn-primary" on:click={close}>{$t.common.ok}</button>
       </div>
     {/if}
   </div>
