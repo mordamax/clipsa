@@ -21,6 +21,7 @@
   }
 
   $: applyTheme($settings.theme, systemDark);
+  $: document.documentElement.lang = $settings.language;
 
   onMount(() => {
     const onSchemeChange = (event: MediaQueryListEvent) => (systemDark = event.matches);

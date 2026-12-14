@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import ItemThumb from './ItemThumb.svelte';
+  import { language, t } from '#lib/i18n/index.ts';
   import type { ItemView } from '#lib/types/clipboard.ts';
   import { formatRelativeTime } from '#lib/utils/format.ts';
   import { itemHeading, itemMeta, looksLikeCode } from '#lib/utils/items.ts';
@@ -14,10 +15,10 @@
   /** Reference time for relative timestamps (keeps a list consistent). */
   export let now = Date.now();
 
-  $: heading = itemHeading(item);
-  $: meta = itemMeta(item);
+  $: heading = itemHeading(item, $language);
+  $: meta = itemMeta(item, $language);
   $: mono = item.readable && !item.title && item.content_type === 'text' && looksLikeCode(item.preview);
-  $: time = showTimestamps ? formatRelativeTime(item.last_used_at, now) : '';
+  $: time = showTimestamps ? formatRelativeTime(item.last_used_at, now, $language) : '';
 </script>
 
 <div class="flex min-w-0 items-center {compact ? 'gap-2.5' : 'gap-3'}">
@@ -48,9 +49,9 @@
   {#if item.pinned || shortcut}
     <div class="flex shrink-0 items-center gap-1.5">
       {#if item.pinned}
-        <span class={selected ? 'text-accent-text' : 'text-accent-text/80'} title="Pinned">
+        <span class={selected ? 'text-accent-text' : 'text-accent-text/80'} title={$t.common.pinned}>
           <Icon name="pin" size={13} filled />
-          <span class="sr-only">Pinned</span>
+          <span class="sr-only">{$t.common.pinned}</span>
         </span>
       {/if}
       {#if shortcut}
