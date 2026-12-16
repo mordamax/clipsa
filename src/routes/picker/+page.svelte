@@ -17,17 +17,18 @@
     tryAutoUnlock,
     unlock
   } from '#lib/stores/lock.ts';
+  import { language, t } from '#lib/i18n/index.ts';
   import { buildInfo, ensureBuildInfo } from '#lib/stores/build.ts';
   import { settings } from '#lib/stores/settings.ts';
-  import { CONTENT_TYPE_LABELS, type ContentType, type HistoryPage, type ItemView, type Permissions } from '#lib/types/clipboard.ts';
+  import type { ContentType, HistoryPage, ItemView, Permissions } from '#lib/types/clipboard.ts';
   import { errorMessage } from '#lib/utils/errors.ts';
   import { IS_MAC, MOD_KEY } from '#lib/utils/format.ts';
-  import { TYPE_FILTERS, groupItems } from '#lib/utils/items.ts';
+  import { getTypeFilters, groupItems } from '#lib/utils/items.ts';
 
   type Filter = ContentType | '' | 'pinned';
 
   const LIMIT = 30;
-  const FILTERS: [Filter, string][] = [...TYPE_FILTERS, ['pinned', 'Pinned']];
+  $: filters = [...getTypeFilters($language), ['pinned', $t.contentType.pinnedChip]] as [Filter, string][];
 
   let search = '';
   let filter: Filter = '';
@@ -44,7 +45,7 @@
   let generation = 0;
   let now = Date.now();
 
-  $: groups = groupItems(items, true, now);
+  $: groups = groupItems(items, true, now, $language);
   $: current = items[selected] as ItemView | undefined;
   $: plainDefault = $settings.paste_plain_text;
   $: compact = $settings.compact_mode;
@@ -98,8 +99,8 @@
   }
 
   function cycleFilter(step: number) {
-    const index = FILTERS.findIndex(([value]) => value === filter);
-    setFilter(FILTERS[(index + step + FILTERS.length) % FILTERS.length][0]);
+    const index = filters.findIndex(([value]) => value === filter);
+    setFilter(filters[(index + step + filters.length) % filters.length][0]);
   }
 
   async function select(index: number) {
@@ -314,10 +315,10 @@
   <div class="relative h-screen overflow-hidden bg-surface">
     <LockScreen compact />
     <div class="absolute right-2 top-2 flex items-center gap-0.5">
-      <button type="button" class="icon-btn-sm" title="Open Clipsa ({MOD_KEY}O)" aria-label="Open Clipsa" aria-keyshortcuts="Meta+O Control+O" on:click={() => openMain('/')}>
+      <button type="button" class="icon-btn-sm" title={$t.picker.openClipsaWithKey(MOD_KEY)} aria-label={$t.picker.openClipsa} aria-keyshortcuts="Meta+O Control+O" on:click={() => openMain('/')}>
         <Icon name="window" size={15} />
       </button>
-      <button type="button" class="icon-btn-sm" title="Settings ({MOD_KEY},)" aria-label="Settings" aria-keyshortcuts="Meta+, Control+," on:click={() => openMain('/settings')}>
+      <button type="button" class="icon-btn-sm" title={$t.picker.settingsWithKey(MOD_KEY)} aria-label={$t.picker.settings} aria-keyshortcuts="Meta+, Control+," on:click={() => openMain('/settings')}>
         <Icon name="settings" size={15} />
       </button>
     </div>
@@ -336,8 +337,8 @@
         aria-controls="picker-list"
         aria-activedescendant={current ? `picker-item-${current.id}` : undefined}
         class="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-[15px] text-fg placeholder:text-subtle focus:outline-hidden focus:ring-0"
-        placeholder="Search clipboard history…"
-        aria-label="Search clipboard history"
+        placeholder={$t.search.placeholder}
+        aria-label={$t.search.ariaLabel}
         autocomplete="off"
         autocapitalize="off"
         spellcheck="false"
@@ -345,13 +346,13 @@
         bind:value={search}
         on:input={onInput}
       />
-      <FilterChips options={FILTERS} value={filter} focusable={false} on:change={(e) => setFilter(e.detail)} />
+      <FilterChips options={filters} value={filter} focusable={false} on:change={(e) => setFilter(e.detail)} />
       <span class="h-5 w-px shrink-0 bg-line" aria-hidden="true"></span>
       <div class="flex shrink-0 items-center gap-0.5">
-        <button type="button" class="icon-btn-sm" tabindex="-1" title="Open Clipsa ({MOD_KEY}O)" aria-label="Open Clipsa" aria-keyshortcuts="Meta+O Control+O" on:click={() => openMain('/')}>
+        <button type="button" class="icon-btn-sm" tabindex="-1" title={$t.picker.openClipsaWithKey(MOD_KEY)} aria-label={$t.picker.openClipsa} aria-keyshortcuts="Meta+O Control+O" on:click={() => openMain('/')}>
           <Icon name="window" size={15} />
         </button>
-        <button type="button" class="icon-btn-sm" tabindex="-1" title="Settings ({MOD_KEY},)" aria-label="Settings" aria-keyshortcuts="Meta+, Control+," on:click={() => openMain('/settings')}>
+        <button type="button" class="icon-btn-sm" tabindex="-1" title={$t.picker.settingsWithKey(MOD_KEY)} aria-label={$t.picker.settings} aria-keyshortcuts="Meta+, Control+," on:click={() => openMain('/settings')}>
           <Icon name="settings" size={15} />
         </button>
       </div>
@@ -364,7 +365,7 @@
         id="picker-list"
         class="w-[54%] shrink-0 overflow-y-auto px-2 pb-2"
         role="listbox"
-        aria-label="Clipboard history"
+        aria-label={$t.history.historyListAria}
       >
         {#each groups as group (group.label)}
           <div role="group" aria-label={group.label}>
@@ -405,13 +406,13 @@
               <Icon name={search.trim() ? 'search' : filter === 'pinned' ? 'pin' : 'clipboard'} size={20} />
             </span>
             <p class="mt-3 font-medium text-fg">
-              {search.trim() || filter ? 'No matches' : 'Nothing copied yet'}
+              {search.trim() || filter ? $t.history.noMatchesTitle : $t.picker.nothingCopiedTitle}
             </p>
             <p class="mt-1 text-xs text-muted">
               {#if search.trim() || filter}
-                Try another search{filter ? ' or press Tab for another filter' : ''}.
+                {$t.picker.tryAnotherSearch}{filter ? $t.picker.pressTabHint : ''}.
               {:else}
-                Copy something in any app and it will show up here.
+                {$t.picker.nothingCopiedDesc}
               {/if}
             </p>
           </div>
@@ -419,19 +420,19 @@
       </div>
 
       <!-- Preview -->
-      <section class="flex min-w-0 flex-1 flex-col border-l border-line bg-canvas/50" aria-label="Preview">
+      <section class="flex min-w-0 flex-1 flex-col border-l border-line bg-canvas/50" aria-label={$t.preview.ariaLabel}>
         {#if current}
           <div class="flex shrink-0 items-center gap-2 px-4 pb-1 pt-3">
             <span class="min-w-0 truncate text-sm font-semibold text-fg">
-              {current.title ?? (current.readable ? CONTENT_TYPE_LABELS[current.content_type] : 'Unreadable item')}
+              {current.title ?? (current.readable ? $t.contentType[current.content_type] : $t.history.unreadableItem)}
             </span>
             {#if current.pinned}
-              <span class="badge-accent shrink-0"><Icon name="pin" size={10} filled /> Pinned</span>
+              <span class="badge-accent shrink-0"><Icon name="pin" size={10} filled /> {$t.common.pinned}</span>
             {/if}
           </div>
           <ItemPreview item={current} dense />
         {:else if loaded}
-          <div class="flex flex-1 items-center justify-center text-xs text-subtle">No item selected</div>
+          <div class="flex flex-1 items-center justify-center text-xs text-subtle">{$t.picker.noItemSelected}</div>
         {/if}
       </section>
     </div>
@@ -447,27 +448,27 @@
     <footer class="flex h-10 shrink-0 items-center gap-4 border-t border-line bg-canvas/60 px-4 text-xs text-muted">
       <span class="flex min-w-0 items-center gap-1.5 truncate">
         <Icon name="clipboard" size={13} class="shrink-0 text-subtle" />
-        <span class="truncate">{items.length === LIMIT ? `${LIMIT}+` : items.length} {items.length === 1 ? 'item' : 'items'}</span>
+        <span class="truncate">{items.length === LIMIT ? `${LIMIT}+` : items.length} {$t.common.itemsNoun(items.length)}</span>
       </span>
       <span class="ml-auto flex shrink-0 items-center gap-3.5">
         {#if $buildInfo.auto_paste && canPaste}
           <span class="flex items-center gap-1.5 font-medium text-fg-2">
-            <Keys keys={['↵']} small label="Enter" /> Paste
+            <Keys keys={['↵']} small label={$t.picker.enterLabel} /> {$t.common.paste}
           </span>
         {:else}
           <span class="flex items-center gap-1.5 font-medium text-fg-2">
-            <Keys keys={['↵']} small label="Enter" /> Copy <span class="font-normal text-muted">then ⌘V</span>
+            <Keys keys={['↵']} small label={$t.picker.enterLabel} /> {$t.common.copy} <span class="font-normal text-muted">{$t.picker.thenPaste}</span>
           </span>
         {/if}
         <span class="flex items-center gap-1.5">
-          <Keys keys={['⇧', '↵']} small label="Shift Enter" />
-          {plainDefault ? 'Formatted' : 'Plain text'}
+          <Keys keys={['⇧', '↵']} small label={$t.picker.shiftEnterLabel} />
+          {plainDefault ? $t.picker.formatted : $t.picker.plainText}
         </span>
         {#if $buildInfo.auto_paste && canPaste}
-          <span class="flex items-center gap-1.5"><Keys keys={[MOD_KEY, 'C']} small label="{MOD_KEY} C" /> Copy</span>
+          <span class="flex items-center gap-1.5"><Keys keys={[MOD_KEY, 'C']} small label={$t.picker.modCLabel(MOD_KEY)} /> {$t.common.copy}</span>
         {/if}
-        <span class="flex items-center gap-1.5"><Keys keys={['⇥']} small label="Tab" /> Filter</span>
-        <span class="flex items-center gap-1.5"><Keys keys={['Esc']} small label="Escape" /> Close</span>
+        <span class="flex items-center gap-1.5"><Keys keys={['⇥']} small label={$t.picker.tabLabel} /> {$t.common.filter}</span>
+        <span class="flex items-center gap-1.5"><Keys keys={['Esc']} small label={$t.picker.escapeLabel} /> {$t.common.close}</span>
       </span>
     </footer>
   </div>

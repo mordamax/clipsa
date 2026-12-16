@@ -1,12 +1,5 @@
 export type ContentType = 'text' | 'html' | 'image' | 'files';
 
-export const CONTENT_TYPE_LABELS: Record<ContentType, string> = {
-  text: 'Text',
-  html: 'Rich text',
-  image: 'Image',
-  files: 'Files'
-};
-
 export interface ItemView {
   id: string;
   content_type: ContentType;

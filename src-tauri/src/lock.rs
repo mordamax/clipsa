@@ -73,11 +73,11 @@ impl AppLock {
         result
     }
 
-    pub fn unlock(&self, platform: &Platform) -> ClipsaResult<()> {
+    pub fn unlock(&self, platform: &Platform, reason: &str) -> ClipsaResult<()> {
         if !self.is_locked() {
             return Ok(());
         }
-        self.authenticate(platform, "unlock your clipboard history")?;
+        self.authenticate(platform, reason)?;
         *self
             .inactive_since
             .lock()

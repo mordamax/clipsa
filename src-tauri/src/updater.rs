@@ -5,6 +5,7 @@
 use tauri::{AppHandle, Emitter, Manager, WebviewWindowBuilder};
 use tracing::warn;
 
+use crate::i18n::{self, ResolvedLanguage};
 use crate::settings::{self, AppSettings};
 use crate::{apply_settings_patch, to_command, AppState, CommandResult};
 
@@ -12,9 +13,13 @@ pub const WINDOW: &str = "updater";
 /// Asks the updater window to check now; payload `{ manual: bool }`.
 const EVENT_CHECK: &str = "updater://check";
 
+pub fn window_title(language: ResolvedLanguage) -> &'static str {
+    i18n::strings(language).updater_title
+}
+
 /// The window is declared with `create: false` in tauri.conf.json so builds
 /// without the updater never load it.
-pub fn create_window(app: &AppHandle) {
+pub fn create_window(app: &AppHandle, language: ResolvedLanguage) {
     let Some(config) = app
         .config()
         .app
@@ -25,8 +30,11 @@ pub fn create_window(app: &AppHandle) {
         warn!("No `{WINDOW}` window in tauri.conf.json");
         return;
     };
-    if let Err(e) = WebviewWindowBuilder::from_config(app, config).and_then(|b| b.build()) {
-        warn!("Could not create the updater window: {e}");
+    match WebviewWindowBuilder::from_config(app, config).and_then(|b| b.build()) {
+        Ok(window) => {
+            let _ = window.set_title(window_title(language));
+        }
+        Err(e) => warn!("Could not create the updater window: {e}"),
     }
 }
 

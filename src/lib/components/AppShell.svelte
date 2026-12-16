@@ -3,14 +3,14 @@
 
   export type SettingsSection = 'general' | 'privacy' | 'retention' | 'appearance' | 'shortcuts' | 'updates' | 'about';
 
-  export const SETTINGS_SECTIONS: { id: SettingsSection; label: string; icon: IconName }[] = [
-    { id: 'general', label: 'General', icon: 'sliders' },
-    { id: 'privacy', label: 'Capture & privacy', icon: 'shield' },
-    { id: 'retention', label: 'Retention', icon: 'archive' },
-    { id: 'appearance', label: 'Appearance', icon: 'palette' },
-    { id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard' },
-    { id: 'updates', label: 'Updates', icon: 'download' },
-    { id: 'about', label: 'About', icon: 'info' }
+  export const SETTINGS_SECTIONS: { id: SettingsSection; icon: IconName }[] = [
+    { id: 'general', icon: 'sliders' },
+    { id: 'privacy', icon: 'shield' },
+    { id: 'retention', icon: 'archive' },
+    { id: 'appearance', icon: 'palette' },
+    { id: 'shortcuts', icon: 'keyboard' },
+    { id: 'updates', icon: 'download' },
+    { id: 'about', icon: 'info' }
   ];
 </script>
 
@@ -20,13 +20,14 @@
   import Icon from './Icon.svelte';
   import Switch from './Switch.svelte';
   import Toast from './Toast.svelte';
+  import { language, t } from '#lib/i18n/index.ts';
   import { buildInfo, ensureBuildInfo } from '#lib/stores/build.ts';
   import { clipboardActions, stats } from '#lib/stores/clipboard.ts';
   import { handleLockedError, lockNow, lockState } from '#lib/stores/lock.ts';
   import { settings, settingsLoaded, updateSettings } from '#lib/stores/settings.ts';
   import { showToast } from '#lib/stores/toast.ts';
   import { errorMessage } from '#lib/utils/errors.ts';
-  import { formatBytes } from '#lib/utils/format.ts';
+  import { formatBytes, formatNumber } from '#lib/utils/format.ts';
 
   export let active: 'history' | 'pinned' | 'settings';
   /** Highlighted settings section (settings page only). */
@@ -72,26 +73,26 @@
 </script>
 
 <div class="flex h-screen min-h-0 overflow-hidden">
-  <aside class="flex w-54 shrink-0 flex-col border-r border-line bg-sidebar" aria-label="Clipsa">
+  <aside class="flex w-54 shrink-0 flex-col border-r border-line bg-sidebar" aria-label={$t.common.appName}>
     <div class="flex items-center gap-2.5 px-4 pb-4 pt-5">
       <img src={appIcon} alt="" class="h-8 w-8 drop-shadow-sm" draggable="false" />
       <div class="min-w-0">
-        <p class="text-[15px] font-semibold leading-tight tracking-tight text-fg">Clipsa</p>
-        <p class="truncate text-2xs text-muted">Clipboard history</p>
+        <p class="text-[15px] font-semibold leading-tight tracking-tight text-fg">{$t.common.appName}</p>
+        <p class="truncate text-2xs text-muted">{$t.shell.subtitle}</p>
       </div>
     </div>
 
-    <nav class="flex flex-col gap-0.5 px-2.5" aria-label="Main">
+    <nav class="flex flex-col gap-0.5 px-2.5" aria-label={$t.shell.mainNavLabel}>
       <a href="/" class={navClass(active === 'history')} aria-current={active === 'history' ? 'page' : undefined}>
         <Icon name="history" size={16} class={active === 'history' ? 'text-accent-text' : 'text-muted'} />
-        History
+        {$t.shell.history}
         {#if $stats}
-          <span class="ml-auto text-2xs font-normal tabular-nums text-subtle">{$stats.total_items.toLocaleString()}</span>
+          <span class="ml-auto text-2xs font-normal tabular-nums text-subtle">{formatNumber($stats.total_items, $language)}</span>
         {/if}
       </a>
       <a href="/?view=pinned" class={navClass(active === 'pinned')} aria-current={active === 'pinned' ? 'page' : undefined}>
         <Icon name="pin" size={16} class={active === 'pinned' ? 'text-accent-text' : 'text-muted'} />
-        Pinned
+        {$t.shell.pinned}
       </a>
       <a
         href="/settings"
@@ -99,10 +100,10 @@
         aria-current={active === 'settings' ? 'page' : undefined}
       >
         <Icon name="settings" size={16} class={active === 'settings' ? 'text-accent-text' : 'text-muted'} />
-        Settings
+        {$t.shell.settings}
       </a>
       {#if active === 'settings'}
-        <ul class="mb-1 ml-[1.15rem] mt-0.5 flex flex-col gap-0.5 border-l border-line pl-2" aria-label="Settings sections">
+        <ul class="mb-1 ml-[1.15rem] mt-0.5 flex flex-col gap-0.5 border-l border-line pl-2" aria-label={$t.shell.settingsSectionsLabel}>
           {#each sections as entry}
             <li>
               <a
@@ -112,8 +113,8 @@
                   : 'text-muted hover:bg-fg/4.5 hover:text-fg'}"
                 aria-current={section === entry.id ? 'true' : undefined}
               >
-                <Icon name={entry.icon} size={14} />
-                {entry.label}
+                <Icon name={entry.icon} size={14} class="shrink-0" />
+                <span class="truncate">{$t.sections[entry.id]}</span>
               </a>
             </li>
           {/each}
@@ -131,7 +132,7 @@
               {/if}
               <span class="relative inline-flex h-2 w-2 rounded-full {monitoring ? 'bg-success' : 'bg-warning'}"></span>
             </span>
-            <span id="monitoring-label" class="text-sm font-medium text-fg">{monitoring ? 'Monitoring' : 'Paused'}</span>
+            <span id="monitoring-label" class="text-sm font-medium text-fg">{monitoring ? $t.shell.monitoring : $t.shell.paused}</span>
             <span class="ml-auto">
               <Switch
                 size="sm"
@@ -144,7 +145,7 @@
             </span>
           </div>
           <p id="monitoring-desc" class="mt-1 text-2xs text-muted">
-            {monitoring ? 'New copies are saved.' : 'New copies are not saved.'}
+            {monitoring ? $t.shell.monitoringOnDesc : $t.shell.monitoringOffDesc}
           </p>
         </div>
       {/if}
@@ -153,17 +154,16 @@
         <Icon name="lock" size={12} class="shrink-0 text-subtle" />
         <span class="truncate">
           {#if $stats}
-            {$stats.total_items.toLocaleString()}
-            {$stats.total_items === 1 ? 'item' : 'items'} · {formatBytes($stats.total_size_bytes)} · encrypted
+            {$t.common.itemsCount($stats.total_items)} · {formatBytes($stats.total_size_bytes, $language)} · {$t.shell.encryptedSuffix}
           {:else}
-            Encrypted on this device
+            {$t.shell.encryptedOnDevice}
           {/if}
         </span>
       </div>
 
       {#if $settings.app_lock}
         <button type="button" class="btn-secondary w-full" disabled={locking} on:click={lock}>
-          <Icon name="lock" size={14} /> Lock Clipsa
+          <Icon name="lock" size={14} /> {$t.shell.lockClipsa}
         </button>
       {/if}
     </div>

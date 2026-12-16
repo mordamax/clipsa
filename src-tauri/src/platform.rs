@@ -11,6 +11,7 @@ use serde::Serialize;
 
 use crate::clipboard::Snapshot;
 use crate::error::{ClipsaError, ClipsaResult};
+use crate::i18n::ResolvedLanguage;
 
 /// Pasteboard types password managers attach to secrets
 /// (http://nspasteboard.org).
@@ -276,14 +277,70 @@ fn optional<T>(result: Result<T, arboard::Error>) -> ClipsaResult<Option<T>> {
     }
 }
 
+/// Map a BCP-47 or POSIX locale tag (e.g. `uk-UA`, `uk_UA.UTF-8`) to a supported UI language.
+pub fn parse_locale_tag(tag: &str) -> Option<ResolvedLanguage> {
+    let primary = tag
+        .split(['-', '_', '.', '@'])
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    match primary.as_str() {
+        "uk" => Some(ResolvedLanguage::Uk),
+        "en" => Some(ResolvedLanguage::En),
+        _ => None,
+    }
+}
+
+/// Resolve the OS interface language to one Clipsa supports.
+pub fn system_language() -> ResolvedLanguage {
+    #[cfg(target_os = "macos")]
+    {
+        macos::preferred_language()
+    }
+    #[cfg(windows)]
+    {
+        win::preferred_language()
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        for var in ["LC_ALL", "LC_MESSAGES", "LANG"] {
+            if let Ok(val) = std::env::var(var) {
+                let trimmed = val.trim();
+                if !trimmed.is_empty() && trimmed != "C" && trimmed != "POSIX" {
+                    return parse_locale_tag(trimmed).unwrap_or(ResolvedLanguage::En);
+                }
+            }
+        }
+        if let Ok(val) = std::env::var("LANGUAGE") {
+            if let Some(lang) = val
+                .split(':')
+                .map(str::trim)
+                .filter(|s| !s.is_empty() && *s != "C" && *s != "POSIX")
+                .find_map(parse_locale_tag)
+            {
+                return lang;
+            }
+        }
+        ResolvedLanguage::En
+    }
+}
+
 #[cfg(target_os = "macos")]
 mod macos {
     use objc2_app_kit::{NSPasteboard, NSWorkspace};
+    use objc2_foundation::NSLocale;
 
     #[cfg(not(feature = "app-store"))]
     #[link(name = "ApplicationServices", kind = "framework")]
     extern "C" {
         fn AXIsProcessTrusted() -> bool;
+    }
+
+    pub fn preferred_language() -> crate::i18n::ResolvedLanguage {
+        NSLocale::preferredLanguages()
+            .iter()
+            .find_map(|tag| super::parse_locale_tag(&tag.to_string()))
+            .unwrap_or(crate::i18n::ResolvedLanguage::En)
     }
 
     pub fn change_count() -> u64 {
@@ -539,6 +596,7 @@ mod windows_hello {
 #[cfg(windows)]
 mod win {
     use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::Globalization::GetUserDefaultLocaleName;
     use windows_sys::Win32::System::DataExchange::{
         GetClipboardSequenceNumber, IsClipboardFormatAvailable, RegisterClipboardFormatW,
     };
@@ -549,6 +607,18 @@ mod win {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         GetForegroundWindow, GetWindowThreadProcessId,
     };
+
+    pub fn preferred_language() -> crate::i18n::ResolvedLanguage {
+        // LOCALE_NAME_MAX_LENGTH is 85 UTF-16 code units including NUL.
+        let mut buf = [0u16; 85];
+        // SAFETY: `buf` is valid for `buf.len()` UTF-16 code units.
+        let len = unsafe { GetUserDefaultLocaleName(buf.as_mut_ptr(), buf.len() as i32) };
+        if len <= 1 {
+            return crate::i18n::ResolvedLanguage::En;
+        }
+        let tag = String::from_utf16_lossy(&buf[..(len as usize - 1)]);
+        super::parse_locale_tag(&tag).unwrap_or(crate::i18n::ResolvedLanguage::En)
+    }
 
     pub fn change_count() -> u64 {
         // SAFETY: no arguments.
@@ -597,6 +667,23 @@ mod win {
             let path = String::from_utf16_lossy(&buffer[..len as usize]);
             path.rsplit('\\').next().map(str::to_string)
         }
+    }
+}
+
+#[cfg(test)]
+mod locale_tests {
+    use super::parse_locale_tag;
+    use crate::i18n::ResolvedLanguage;
+
+    #[test]
+    fn parses_bcp47_and_posix_locale_tags() {
+        assert_eq!(parse_locale_tag("uk"), Some(ResolvedLanguage::Uk));
+        assert_eq!(parse_locale_tag("uk-UA"), Some(ResolvedLanguage::Uk));
+        assert_eq!(parse_locale_tag("uk_UA.UTF-8"), Some(ResolvedLanguage::Uk));
+        assert_eq!(parse_locale_tag("UK-Cyrl-UA"), Some(ResolvedLanguage::Uk));
+        assert_eq!(parse_locale_tag("en-GB"), Some(ResolvedLanguage::En));
+        assert_eq!(parse_locale_tag("fr-FR"), None);
+        assert_eq!(parse_locale_tag(""), None);
     }
 }
 

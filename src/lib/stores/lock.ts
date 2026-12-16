@@ -2,7 +2,7 @@ import { get, writable } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type { LockState } from '#lib/types/lock.ts';
-import { errorMessage } from '#lib/utils/errors.ts';
+import { errorMessage, rawErrorMessage } from '#lib/utils/errors.ts';
 
 /** Exact rejection of every protected command while the app is locked. */
 export const LOCKED_MESSAGE = 'Clipsa is locked';
@@ -41,7 +41,7 @@ export async function refreshLockState(): Promise<void> {
 }
 
 export function isLockedError(err: unknown): boolean {
-  return errorMessage(err) === LOCKED_MESSAGE;
+  return rawErrorMessage(err) === LOCKED_MESSAGE;
 }
 
 /**

@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::error::{ClipsaError, ClipsaResult};
+use crate::i18n::ResolvedLanguage;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -10,6 +11,25 @@ pub enum Theme {
     Light,
     Dark,
     System,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    #[default]
+    System,
+    En,
+    Uk,
+}
+
+impl Language {
+    pub fn resolve(self) -> ResolvedLanguage {
+        match self {
+            Self::System => crate::platform::system_language(),
+            Self::En => ResolvedLanguage::En,
+            Self::Uk => ResolvedLanguage::Uk,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -22,6 +42,7 @@ pub struct AppSettings {
     pub excluded_apps: Vec<String>,
     pub capture_images: bool,
     pub theme: Theme,
+    pub language: Language,
     pub compact_mode: bool,
     pub show_timestamps: bool,
     pub items_per_page: u32,
@@ -59,6 +80,7 @@ impl Default for AppSettings {
             excluded_apps: Vec::new(),
             capture_images: true,
             theme: Theme::System,
+            language: Language::System,
             compact_mode: false,
             show_timestamps: true,
             items_per_page: 50,
@@ -195,7 +217,20 @@ mod tests {
         assert!(base.merged(json!({ "max_items": 5 })).is_err());
         assert!(base.merged(json!({ "items_per_page": 500 })).is_err());
         assert!(base.merged(json!({ "theme": "neon" })).is_err());
+        assert!(base.merged(json!({ "language": "fr" })).is_err());
         assert!(base.merged(json!([])).is_err());
+    }
+
+    #[test]
+    fn merge_accepts_supported_languages() {
+        let uk = AppSettings::default()
+            .merged(json!({ "language": "uk" }))
+            .unwrap();
+        assert_eq!(uk.language, Language::Uk);
+        let en = uk.merged(json!({ "language": "en" })).unwrap();
+        assert_eq!(en.language, Language::En);
+        let system = en.merged(json!({ "language": "system" })).unwrap();
+        assert_eq!(system.language, Language::System);
     }
 
     #[cfg(feature = "self-update")]

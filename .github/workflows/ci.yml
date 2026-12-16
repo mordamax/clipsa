@@ -35,6 +35,8 @@ jobs:
         run: node scripts/build-site.mjs --check
       - name: Release notes are valid
         run: node scripts/check-changes.mjs
+      - name: Translations are complete and aligned
+        run: node scripts/check-i18n.mjs
       - name: Tauri crates and npm packages match
         run: node scripts/check-tauri-versions.mjs
 
@@ -95,6 +97,9 @@ jobs:
 
       - name: Svelte check
         run: pnpm check
+
+      - name: Frontend unit tests
+        run: pnpm test
 
       # tauri::generate_context!() embeds frontendDist (../build), so the
       # directory must exist before cargo clippy/test on a clean checkout.

@@ -2,10 +2,11 @@
   import { createEventDispatcher, onDestroy } from 'svelte';
   import FilterChips from './FilterChips.svelte';
   import Icon from './Icon.svelte';
+  import { language, t } from '#lib/i18n/index.ts';
   import type { ContentType, HistoryQuery } from '#lib/types/clipboard.ts';
-  import { TYPE_FILTERS } from '#lib/utils/items.ts';
+  import { getTypeFilters } from '#lib/utils/items.ts';
 
-  export let placeholder = 'Search clipboard history…';
+  export let placeholder: string | undefined = undefined;
 
   const dispatch = createEventDispatcher<{ change: HistoryQuery }>();
 
@@ -52,8 +53,8 @@
       bind:this={input}
       type="search"
       class="input pl-8 pr-8 [&::-webkit-search-cancel-button]:hidden"
-      {placeholder}
-      aria-label="Search clipboard history"
+      placeholder={placeholder ?? $t.search.placeholder}
+      aria-label={$t.search.ariaLabel}
       autocomplete="off"
       spellcheck="false"
       bind:value={search}
@@ -64,13 +65,13 @@
       <button
         type="button"
         class="icon-btn-sm absolute right-0.5 top-1/2 h-6 w-6 -translate-y-1/2"
-        title="Clear search"
-        aria-label="Clear search"
+        title={$t.search.clearSearch}
+        aria-label={$t.search.clearSearch}
         on:click={clear}
       >
         <Icon name="x" size={13} />
       </button>
     {/if}
   </div>
-  <FilterChips options={TYPE_FILTERS} bind:value={contentType} on:change={emit} />
+  <FilterChips options={getTypeFilters($language)} bind:value={contentType} on:change={emit} />
 </div>

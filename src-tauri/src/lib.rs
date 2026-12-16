@@ -5,6 +5,7 @@ pub mod crypto;
 pub mod error;
 #[cfg(feature = "fuzz")]
 pub mod fuzz;
+pub mod i18n;
 pub mod lock;
 pub mod platform;
 pub mod settings;
@@ -228,11 +229,13 @@ fn initialize(app: &AppHandle) -> ClipsaResult<()> {
     let platform = Arc::new(Platform::new());
 
     let initial = settings.read().unwrap_or_else(|p| p.into_inner()).clone();
-    let tray = build_tray(app, &initial)?;
+    #[cfg(any(target_os = "macos", feature = "self-update"))]
+    let initial_lang = initial.language.resolve();
     #[cfg(target_os = "macos")]
-    if let Err(e) = install_app_menu(app) {
-        warn!("Could not add Settings to the app menu: {e}");
+    if let Err(e) = install_app_menu(app, initial_lang) {
+        warn!("Could not install the app menu: {e}");
     }
+    let tray = build_tray(app, &initial)?;
 
     let lock = Arc::new(AppLock::new(initial.app_lock && platform.auth_supported()));
     app.manage(AppState {
@@ -259,7 +262,7 @@ fn initialize(app: &AppHandle) -> ClipsaResult<()> {
 
     spawn_lock_timer(app.clone());
     #[cfg(feature = "self-update")]
-    updater::create_window(app);
+    updater::create_window(app, initial_lang);
 
     // Started at login: stay in the tray. Otherwise (or before the first-run
     // screen was completed) show the main window.
@@ -320,6 +323,8 @@ fn retry_while_locked(
 /// keychain errors) and Quit.
 fn show_key_error(app: &AppHandle, e: ClipsaError) {
     error!("Could not load the encryption key: {e}");
+    let lang = app.state::<AppState>().settings().language.resolve();
+    let strings = i18n::strings(lang);
     let windows: Vec<_> = app
         .webview_windows()
         .into_values()
@@ -331,14 +336,17 @@ fn show_key_error(app: &AppHandle, e: ClipsaError) {
     // Nothing has been set up yet when the key fails, so retrying is safe.
     let retryable = matches!(e, ClipsaError::KeyManagement(_));
     let buttons = if retryable {
-        MessageDialogButtons::OkCancelCustom("Try Again".into(), "Quit".into())
+        MessageDialogButtons::OkCancelCustom(
+            strings.key_error.retry.into(),
+            strings.key_error.quit.into(),
+        )
     } else {
-        MessageDialogButtons::OkCustom("Quit".into())
+        MessageDialogButtons::OkCustom(strings.key_error.quit.into())
     };
     let handle = app.clone();
     app.dialog()
-        .message(key_error_message(&e))
-        .title("Clipsa could not open your history")
+        .message(strings.key_error_message(&e))
+        .title(strings.key_error.title)
         .kind(MessageDialogKind::Error)
         .buttons(buttons)
         .show(move |try_again| {
@@ -354,18 +362,6 @@ fn show_key_error(app: &AppHandle, e: ClipsaError) {
                 handle.exit(1);
             }
         });
-}
-
-fn key_error_message(e: &ClipsaError) -> String {
-    match e {
-        ClipsaError::KeyManagement(detail) => format!(
-            "Clipsa could not access its encryption key in the system keychain, \
-             so it can't open your history. Nothing has been changed or deleted.\n\n\
-             Click Try Again, then choose \"Always Allow\" if macOS asks for \
-             keychain access.\n\nDetails: {detail}"
-        ),
-        other => format!("{other}"),
-    }
 }
 
 /// Load (or, on first run, create) the encryption key, then start capturing
@@ -445,17 +441,23 @@ fn spawn_lock_timer(app: AppHandle) {
 }
 
 fn monitoring_label(settings: &AppSettings) -> &'static str {
+    let labels = &i18n::strings(settings.language.resolve()).tray;
     if settings.enable_monitoring {
-        "Pause monitoring"
+        labels.pause_monitoring
     } else {
-        "Resume monitoring"
+        labels.resume_monitoring
     }
 }
 
 /// Tray items whose text or shortcut follows the settings.
 struct TrayItems {
-    monitoring: MenuItem<Wry>,
+    open: MenuItem<Wry>,
     picker: MenuItem<Wry>,
+    monitoring: MenuItem<Wry>,
+    settings: MenuItem<Wry>,
+    #[cfg(feature = "self-update")]
+    check_updates: MenuItem<Wry>,
+    quit: MenuItem<Wry>,
 }
 
 impl TrayItems {
@@ -467,6 +469,17 @@ impl TrayItems {
             let _ = self.picker.set_accelerator(None::<&str>);
         }
     }
+
+    fn apply_language(&self, settings: &AppSettings) {
+        let labels = &i18n::strings(settings.language.resolve()).tray;
+        let _ = self.open.set_text(labels.open);
+        let _ = self.picker.set_text(labels.picker);
+        let _ = self.monitoring.set_text(monitoring_label(settings));
+        let _ = self.settings.set_text(labels.settings);
+        #[cfg(feature = "self-update")]
+        let _ = self.check_updates.set_text(labels.check_updates);
+        let _ = self.quit.set_text(labels.quit);
+    }
 }
 
 fn build_tray(app: &AppHandle, settings: &AppSettings) -> ClipsaResult<TrayItems> {
@@ -475,14 +488,15 @@ fn build_tray(app: &AppHandle, settings: &AppSettings) -> ClipsaResult<TrayItems
         MenuItem::with_id(app, id, text, true, None::<&str>).map_err(tauri_err)
     };
     let separator = || PredefinedMenuItem::separator(app).map_err(tauri_err);
+    let labels = &i18n::strings(settings.language.resolve()).tray;
 
-    let open = item("open", "Open Clipsa")?;
-    let picker = item("picker", "Quick picker")?;
+    let open = item("open", labels.open)?;
+    let picker = item("picker", labels.picker)?;
     let monitoring = item("monitoring", monitoring_label(settings))?;
-    let settings_item = item("settings", "Settings…")?;
+    let settings_item = item("settings", labels.settings)?;
     #[cfg(feature = "self-update")]
-    let check_updates = item("check_updates", "Check for Updates…")?;
-    let quit = item("quit", "Quit Clipsa")?;
+    let check_updates = item("check_updates", labels.check_updates)?;
+    let quit = item("quit", labels.quit)?;
     let (separator1, separator2, separator3) = (separator()?, separator()?, separator()?);
 
     let mut items: Vec<&dyn IsMenuItem<Wry>> = vec![
@@ -536,24 +550,77 @@ fn build_tray(app: &AppHandle, settings: &AppSettings) -> ClipsaResult<TrayItems
     }
     tray.build(app).map_err(tauri_err)?;
 
-    let items = TrayItems { monitoring, picker };
+    let items = TrayItems {
+        open,
+        picker,
+        monitoring,
+        settings: settings_item,
+        #[cfg(feature = "self-update")]
+        check_updates,
+        quit,
+    };
     items.show_hotkey(&settings.global_hotkey);
     Ok(items)
 }
 
-/// macOS app menu ("Clipsa" next to the Apple menu): Tauri's default menu plus
-/// "Settings… ⌘," after "About Clipsa", where Mac apps keep it. The tray's menu
-/// handler receives this item's events too.
+/// macOS menu bar with translated item labels so switching language updates
+/// the App, Edit and Window menus too (the tray's menu handler receives
+/// `"settings"` events).
 #[cfg(target_os = "macos")]
-fn install_app_menu(app: &AppHandle) -> tauri::Result<()> {
-    use tauri::menu::MenuItemKind;
-    let menu = Menu::default(app)?;
-    if let Some(MenuItemKind::Submenu(app_menu)) = menu.items()?.into_iter().next() {
-        let settings = MenuItem::with_id(app, "settings", "Settings…", true, Some("CmdOrCtrl+,"))?;
-        // Default: About, separator, Services, …; Settings goes in its own group.
-        app_menu.insert(&settings, 2)?;
-        app_menu.insert(&PredefinedMenuItem::separator(app)?, 3)?;
-    }
+fn install_app_menu(app: &AppHandle, lang: i18n::ResolvedLanguage) -> tauri::Result<()> {
+    use tauri::menu::Submenu;
+
+    let strings = i18n::strings(lang);
+    let m = &strings.app_menu;
+    let settings = MenuItem::with_id(
+        app,
+        "settings",
+        strings.tray.settings,
+        true,
+        Some("CmdOrCtrl+,"),
+    )?;
+    let app_menu = Submenu::with_items(
+        app,
+        app.package_info().name.clone(),
+        true,
+        &[
+            &PredefinedMenuItem::about(app, Some(m.about), None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &settings,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::services(app, Some(m.services))?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::hide(app, Some(m.hide))?,
+            &PredefinedMenuItem::hide_others(app, Some(m.hide_others))?,
+            &PredefinedMenuItem::show_all(app, Some(m.show_all))?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::quit(app, Some(m.quit))?,
+        ],
+    )?;
+    let edit_menu = Submenu::with_items(
+        app,
+        m.edit,
+        true,
+        &[
+            &PredefinedMenuItem::undo(app, Some(m.undo))?,
+            &PredefinedMenuItem::redo(app, Some(m.redo))?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::cut(app, Some(m.cut))?,
+            &PredefinedMenuItem::copy(app, Some(m.copy))?,
+            &PredefinedMenuItem::paste(app, Some(m.paste))?,
+            &PredefinedMenuItem::select_all(app, Some(m.select_all))?,
+        ],
+    )?;
+    let window_menu = Submenu::with_items(
+        app,
+        m.window,
+        true,
+        &[
+            &PredefinedMenuItem::minimize(app, Some(m.minimize))?,
+            &PredefinedMenuItem::close_window(app, Some(m.close))?,
+        ],
+    )?;
+    let menu = Menu::with_items(app, &[&app_menu, &edit_menu, &window_menu])?;
     app.set_menu(menu)?;
     Ok(())
 }
@@ -654,6 +721,16 @@ fn set_autostart(_app: &AppHandle, enabled: bool) -> ClipsaResult<()> {
     platform::login_item::set(enabled)
 }
 
+/// macOS prepends "Clipsa is trying to " in the OS language, so match the OS
+/// language there; Windows Hello shows the reason on its own.
+fn auth_language(setting: settings::Language) -> i18n::ResolvedLanguage {
+    if cfg!(target_os = "macos") {
+        platform::system_language()
+    } else {
+        setting.resolve()
+    }
+}
+
 /// Validate, apply side effects, persist and broadcast a settings change.
 /// On failure nothing is persisted and side effects are rolled back.
 fn apply_settings_patch(
@@ -671,9 +748,8 @@ fn apply_settings_patch(
     // Turning the lock on proves the OS prompt works for this user first, so
     // nobody can lock themselves out by enabling it.
     if new.app_lock && !old.app_lock {
-        state
-            .lock
-            .authenticate(&state.platform, "turn on the Clipsa app lock")?;
+        let reason = i18n::strings(auth_language(new.language)).auth_enable_lock;
+        state.lock.authenticate(&state.platform, reason)?;
     }
 
     let hotkey_changed = new.global_hotkey != old.global_hotkey;
@@ -703,7 +779,21 @@ fn apply_settings_patch(
     }
     *state.settings.write().unwrap_or_else(|p| p.into_inner()) = new.clone();
 
-    let _ = state.tray.monitoring.set_text(monitoring_label(&new));
+    let old_resolved = old.language.resolve();
+    let new_resolved = new.language.resolve();
+    if new_resolved != old_resolved {
+        state.tray.apply_language(&new);
+        #[cfg(target_os = "macos")]
+        if let Err(e) = install_app_menu(app, new_resolved) {
+            warn!("Could not update the app menu: {e}");
+        }
+        #[cfg(feature = "self-update")]
+        if let Some(window) = app.get_webview_window(updater::WINDOW) {
+            let _ = window.set_title(updater::window_title(new_resolved));
+        }
+    } else if new.enable_monitoring != old.enable_monitoring {
+        let _ = state.tray.monitoring.set_text(monitoring_label(&new));
+    }
     if hotkey_changed {
         state.tray.show_hotkey(&new.global_hotkey);
     }
@@ -976,6 +1066,8 @@ struct BuildInfo {
     self_update: bool,
     /// The picker can paste into the previous app (not allowed in the App Store sandbox).
     auto_paste: bool,
+    /// OS language resolved to one Clipsa supports.
+    system_language: i18n::ResolvedLanguage,
 }
 
 #[tauri::command]
@@ -988,6 +1080,7 @@ fn get_build_info() -> BuildInfo {
         },
         self_update: cfg!(feature = "self-update"),
         auto_paste: !cfg!(feature = "app-store"),
+        system_language: platform::system_language(),
     }
 }
 
@@ -998,7 +1091,8 @@ fn get_lock_state(state: tauri::State<'_, AppState>) -> LockState {
 
 #[tauri::command(async, rename_all = "snake_case")]
 fn unlock(app: AppHandle, state: tauri::State<'_, AppState>) -> CommandResult<LockState> {
-    to_command(state.lock.unlock(&state.platform))?;
+    let reason = i18n::strings(auth_language(state.settings().language)).auth_unlock;
+    to_command(state.lock.unlock(&state.platform, reason))?;
     Ok(emit_lock_state(&app, &state))
 }
 

@@ -1,7 +1,8 @@
 <script lang="ts">
   import TypeIcon from './TypeIcon.svelte';
   import Icon from './Icon.svelte';
-  import { CONTENT_TYPE_LABELS, type ItemView } from '#lib/types/clipboard.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import type { ItemView } from '#lib/types/clipboard.ts';
 
   export let item: ItemView;
   /** Tile edge in px. */
@@ -29,7 +30,7 @@
       ? TONES[item.content_type]
       : 'bg-danger/10 text-danger'}"
     style="width: {size}px; height: {size}px"
-    title={CONTENT_TYPE_LABELS[item.content_type]}
+    title={$t.contentType[item.content_type]}
   >
     {#if item.readable}
       <TypeIcon type={item.content_type} size={Math.round(size * 0.5)} />

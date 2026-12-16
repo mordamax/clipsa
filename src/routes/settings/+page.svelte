@@ -12,6 +12,7 @@
   import LockScreen from '#lib/components/LockScreen.svelte';
   import SettingRow from '#lib/components/SettingRow.svelte';
   import Switch from '#lib/components/Switch.svelte';
+  import { SUPPORTED_LANGUAGES, language, t } from '#lib/i18n/index.ts';
   import { buildInfo, ensureBuildInfo } from '#lib/stores/build.ts';
   import { stats } from '#lib/stores/clipboard.ts';
   import { handleLockedError, lockState } from '#lib/stores/lock.ts';
@@ -25,41 +26,16 @@
   } from '#lib/stores/settings.ts';
   import { showToast } from '#lib/stores/toast.ts';
   import type { Permissions } from '#lib/types/clipboard.ts';
-  import type { AppSettings, Theme } from '#lib/types/settings.ts';
+  import type { AppSettings, Language, Theme } from '#lib/types/settings.ts';
   import { showUpdater } from '#lib/updater.ts';
   import { errorMessage } from '#lib/utils/errors.ts';
-  import { IS_MAC, IS_WINDOWS, MOD_KEY, formatBytes, hotkeyParts } from '#lib/utils/format.ts';
+  import { IS_MAC, IS_WINDOWS, MOD_KEY, formatBytes, formatNumber, hotkeyParts } from '#lib/utils/format.ts';
 
   type Key = keyof AppSettings;
   type BooleanKey = { [K in Key]: AppSettings[K] extends boolean ? K : never }[Key];
 
-  const LOCK_DELAYS: [number, string][] = [
-    [0, 'Immediately when hidden'],
-    [1, '1 minute'],
-    [5, '5 minutes'],
-    [15, '15 minutes'],
-    [60, '60 minutes']
-  ];
-  const THEMES: [Theme, string][] = [
-    ['system', 'System'],
-    ['light', 'Light'],
-    ['dark', 'Dark']
-  ];
+  const LOCK_DELAY_MINUTES = [0, 1, 5, 15, 60];
   const REPO_URL = 'https://github.com/mordamax/clipsa';
-  const LINKS: [string, string, string][] = [
-    ['Website', 'clipsa.dev', 'https://clipsa.dev'],
-    ['Source code', 'github.com/mordamax/clipsa', REPO_URL],
-    ['Privacy policy', 'clipsa.dev/privacy', 'https://clipsa.dev/privacy']
-  ];
-  const SECTION_INFO: Record<SettingsSection, string> = {
-    general: 'How Clipsa captures, copies and starts.',
-    privacy: 'What gets saved, and who can see it.',
-    retention: 'How long history is kept on this device.',
-    appearance: 'Theme and list density.',
-    shortcuts: 'Open the quick picker from anywhere and drive it from the keyboard.',
-    updates: 'Get new versions from GitHub Releases.',
-    about: 'Version, links and reset.'
-  };
 
   // `page` only notifies runes; as a store, the `$:` statements below follow it.
   const pageUrl = toStore(() => page.url);
@@ -68,14 +44,26 @@
   (requested !== 'updates' || $buildInfo.self_update)
     ? requested
     : 'general') as SettingsSection;
-  $: sectionLabel = SETTINGS_SECTIONS.find((entry) => entry.id === section)?.label ?? 'Settings';
+  $: sectionLabel = $t.sections[section];
+
+  $: languages = [['system', $t.settings.language.system], ...SUPPORTED_LANGUAGES] as [Language, string][];
+  $: themes = [
+    ['system', $t.settings.appearance.themes.system],
+    ['light', $t.settings.appearance.themes.light],
+    ['dark', $t.settings.appearance.themes.dark]
+  ] as [Theme, string][];
+
+  $: links = [
+    [$t.settings.about.website, 'clipsa.dev', 'https://clipsa.dev'],
+    [$t.settings.about.sourceCode, 'github.com/mordamax/clipsa', REPO_URL],
+    [$t.settings.about.privacyPolicy, 'clipsa.dev/privacy', 'https://clipsa.dev/privacy']
+  ] as [string, string, string][];
 
   /** Keeps a value set elsewhere (e.g. 30) selectable instead of silently showing another one. */
-  $: lockDelays = LOCK_DELAYS.some(([minutes]) => minutes === draft.lock_after_minutes)
-    ? LOCK_DELAYS
-    : [...LOCK_DELAYS, [draft.lock_after_minutes, `${draft.lock_after_minutes} minutes`] as [number, string]].sort(
-        (a, b) => a[0] - b[0]
-      );
+  $: lockDelayMinutes = LOCK_DELAY_MINUTES.includes(draft.lock_after_minutes)
+    ? LOCK_DELAY_MINUTES
+    : [...LOCK_DELAY_MINUTES, draft.lock_after_minutes].sort((a, b) => a - b);
+  $: lockDelays = lockDelayMinutes.map((minutes) => [minutes, $t.common.minutesLabel(minutes)] as [number, string]);
 
   /** Editable copy of the settings; re-synced whenever the store changes. */
   let draft: AppSettings = { ...$settings, excluded_apps: [...$settings.excluded_apps] };
@@ -96,20 +84,20 @@
 
   $: hotkeyPreview = hotkeyParts(draft.global_hotkey);
   $: pickerKeys = [
-    [['Type'], 'Filter by text'],
-    [['↑', '↓'], 'Move the selection'],
-    [['↵'], $buildInfo.auto_paste ? 'Paste into the app you were using' : 'Copy, then press ⌘V to paste'],
-    [['⇧', '↵'], $settings.paste_plain_text ? 'Paste with formatting' : 'Paste as plain text'],
-    [[MOD_KEY, '1–9'], $buildInfo.auto_paste ? 'Paste one of the first nine items' : 'Copy one of the first nine items'],
-    [[MOD_KEY, 'C'], 'Copy without pasting'],
-    [['Tab'], 'Next type filter (⇧ Tab: previous)'],
-    [['Esc'], 'Close']
+    [[$t.settings.shortcuts.keyType], $t.settings.shortcuts.keyTypeDesc],
+    [['↑', '↓'], $t.settings.shortcuts.keyMoveSelection],
+    [['↵'], $buildInfo.auto_paste ? $t.settings.shortcuts.keyPaste : $t.settings.shortcuts.keyCopyThenV],
+    [['⇧', '↵'], $settings.paste_plain_text ? $t.settings.shortcuts.keyPasteFormatted : $t.settings.shortcuts.keyPastePlain],
+    [[MOD_KEY, '1–9'], $buildInfo.auto_paste ? $t.settings.shortcuts.keyPasteNth : $t.settings.shortcuts.keyCopyNth],
+    [[MOD_KEY, 'C'], $t.settings.shortcuts.keyCopyWithoutPaste],
+    [['Tab'], $t.settings.shortcuts.keyNextFilter],
+    [['Esc'], $t.settings.shortcuts.keyClose]
   ] as [string[], string][];
-  const windowKeys: [string[], string][] = [
-    [['Click'], 'Copy an item and show its details'],
-    [['↑', '↓'], 'Move through the list'],
-    [[MOD_KEY, 'F'], 'Search']
-  ];
+  $: windowKeys = [
+    [[$t.settings.shortcuts.keyClick], $t.settings.shortcuts.keyClickDesc],
+    [['↑', '↓'], $t.settings.shortcuts.keyMoveList],
+    [[MOD_KEY, 'F'], $t.settings.shortcuts.keySearch]
+  ] as [string[], string][];
 
   function flashSaved() {
     saved = true;
@@ -142,7 +130,7 @@
   function commitNumber(key: 'max_items' | 'auto_cleanup_days' | 'items_per_page', raw: string) {
     const value = Number(raw);
     if (raw.trim() === '' || !Number.isInteger(value)) {
-      fieldErrors = { ...fieldErrors, [key]: 'Enter a whole number.' };
+      fieldErrors = { ...fieldErrors, [key]: $t.settings.enterWholeNumber };
       resync();
       return;
     }
@@ -155,11 +143,17 @@
     commit('theme', theme);
   }
 
+  function setLanguage(lang: Language) {
+    if (lang === draft.language) return;
+    draft = { ...draft, language: lang };
+    commit('language', lang);
+  }
+
   function addExcludedApp() {
     const app = newExcludedApp.trim();
     if (!app) return;
     if ($settings.excluded_apps.some((existing) => existing.toLowerCase() === app.toLowerCase())) {
-      fieldErrors = { ...fieldErrors, excluded_apps: `${app} is already excluded.` };
+      fieldErrors = { ...fieldErrors, excluded_apps: $t.settings.alreadyExcluded(app) };
       return;
     }
     newExcludedApp = '';
@@ -179,7 +173,7 @@
     try {
       await resetSettings();
       flashSaved();
-      showToast('Settings reset to defaults');
+      showToast($t.settings.resetToast);
     } catch (err) {
       if (!handleLockedError(err)) resetError = errorMessage(err);
     } finally {
@@ -235,7 +229,7 @@
 </script>
 
 <svelte:head>
-  <title>{sectionLabel} – Clipsa Settings</title>
+  <title>{$t.settings.pageTitle(sectionLabel)}</title>
 </svelte:head>
 
 <svelte:window on:focus={refreshPermissions} />
@@ -248,13 +242,13 @@
       <div class="mx-auto max-w-2xl px-6 pb-12 pt-6">
         <header class="mb-5 flex items-end gap-3">
           <div class="min-w-0">
-            <p class="eyebrow">Settings</p>
+            <p class="eyebrow">{$t.settings.eyebrow}</p>
             <h1 class="mt-1 text-xl font-semibold tracking-tight text-fg">{sectionLabel}</h1>
-            <p class="mt-0.5 text-sm text-muted">{SECTION_INFO[section]}</p>
+            <p class="mt-0.5 text-sm text-muted">{$t.sectionInfo[section]}</p>
           </div>
           <span class="ml-auto pb-1" aria-live="polite">
             {#if saved}
-              <span class="badge-success"><Icon name="check" size={12} /> Saved</span>
+              <span class="badge-success"><Icon name="check" size={12} /> {$t.settings.savedBadge}</span>
             {/if}
           </span>
         </header>
@@ -269,19 +263,51 @@
         {#if !$settingsLoaded}
           {#if $settingsError}
             <div class="card space-y-3 p-5 text-sm">
-              <p class="text-danger">Could not load settings: {$settingsError}</p>
-              <button type="button" class="btn-secondary" on:click={ensureSettings}>Retry</button>
+              <p class="text-danger">{$t.settings.loadError($settingsError)}</p>
+              <button type="button" class="btn-secondary" on:click={ensureSettings}>{$t.common.retry}</button>
             </div>
           {:else}
-            <p class="py-12 text-center text-sm text-muted">Loading settings…</p>
+            <p class="py-12 text-center text-sm text-muted">{$t.settings.loading}</p>
           {/if}
         {:else if section === 'general'}
-          <h2 class="group-label mb-2 px-1">Clipboard</h2>
+          <h2 class="group-label mb-2 px-1">{$t.settings.groups.language}</h2>
+          <section class="card mb-6">
+            <div class="flex items-center justify-between gap-6 px-4 py-3.5">
+              <div>
+                <p id="language-label" class="text-sm font-medium text-fg">{$t.settings.language.label}</p>
+                <p class="mt-0.5 text-xs text-muted">{$t.settings.language.description}</p>
+              </div>
+              <div
+                class="flex shrink-0 rounded-lg border border-line bg-fg/4 p-0.5"
+                role="radiogroup"
+                aria-labelledby="language-label"
+              >
+                {#each languages as [value, label]}
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={draft.language === value}
+                    class="focus-ring h-7 rounded-md px-3 text-xs font-medium transition-colors {draft.language === value
+                      ? 'bg-surface text-fg shadow-xs dark:bg-hover'
+                      : 'text-muted hover:text-fg'}"
+                    on:click={() => setLanguage(value)}
+                  >
+                    {label}
+                  </button>
+                {/each}
+              </div>
+            </div>
+            {#if fieldErrors.language}
+              <p class="field-error px-4 pb-3" role="alert">{fieldErrors.language}</p>
+            {/if}
+          </section>
+
+          <h2 class="group-label mb-2 px-1">{$t.settings.groups.clipboard}</h2>
           <section class="card mb-6 divide-y divide-line">
             <SettingRow
               id="enable_monitoring"
-              label="Monitor clipboard"
-              description="Save everything you copy. Can also be paused from the sidebar or the tray icon."
+              label={$t.settings.general.enableMonitoring}
+              description={$t.settings.general.enableMonitoringDesc}
             >
               <Switch
                 slot="control"
@@ -293,8 +319,8 @@
             </SettingRow>
             <SettingRow
               id="paste_plain_text"
-              label="Paste as plain text by default"
-              description="Strip formatting from rich text. Hold ⇧ in the quick picker to do the opposite."
+              label={$t.settings.general.pastePlainText}
+              description={$t.settings.general.pastePlainTextDesc}
             >
               <Switch
                 slot="control"
@@ -306,8 +332,8 @@
             </SettingRow>
             <SettingRow
               id="launch_at_login"
-              label="Launch at login"
-              description="Start Clipsa in the menu bar or tray when you log in."
+              label={$t.settings.general.launchAtLogin}
+              description={$t.settings.general.launchAtLoginDesc}
               error={fieldErrors.launch_at_login}
             >
               <Switch
@@ -321,7 +347,7 @@
           </section>
 
           {#if permissions && permissions.accessibility !== 'not_required'}
-            <h2 class="group-label mb-2 px-1">Permissions</h2>
+            <h2 class="group-label mb-2 px-1">{$t.settings.groups.permissions}</h2>
             <section class="card p-4">
               <div class="flex items-start gap-3">
                 <span
@@ -333,26 +359,25 @@
                 </span>
                 <div class="min-w-0 flex-1">
                   <div class="flex flex-wrap items-center gap-2">
-                    <h3 class="text-sm font-medium text-fg">Accessibility</h3>
+                    <h3 class="text-sm font-medium text-fg">{$t.settings.general.accessibility}</h3>
                     {#if permissions.accessibility === 'granted'}
-                      <span class="badge-success"><Icon name="check" size={11} /> Granted</span>
+                      <span class="badge-success"><Icon name="check" size={11} /> {$t.settings.general.granted}</span>
                     {:else}
-                      <span class="badge-warning">Not granted</span>
+                      <span class="badge-warning">{$t.settings.general.notGranted}</span>
                     {/if}
                   </div>
                   <p class="mt-0.5 text-xs leading-relaxed text-muted">
-                    Needed to paste directly into the previous app when you press Enter in the quick picker. Without
-                    it, the item is only copied and you paste it yourself.
+                    {$t.settings.general.accessibilityDesc}
                   </p>
                   {#if permissions.accessibility === 'denied'}
                     <p class="mt-1.5 text-xs leading-relaxed text-muted">
-                      Enable Clipsa in System Settings → Privacy &amp; Security → Accessibility, then come back here.
+                      {$t.settings.general.accessibilityDenied}
                     </p>
                   {/if}
                   {#if permissions.accessibility !== 'granted'}
                     <div class="mt-3 flex gap-2">
-                      <button type="button" class="btn-primary" on:click={requestPermissions}>Grant access</button>
-                      <button type="button" class="btn-secondary" on:click={refreshPermissions}>Re-check</button>
+                      <button type="button" class="btn-primary" on:click={requestPermissions}>{$t.settings.general.grantAccess}</button>
+                      <button type="button" class="btn-secondary" on:click={refreshPermissions}>{$t.settings.general.recheck}</button>
                     </div>
                   {/if}
                   {#if permissionError}
@@ -365,14 +390,14 @@
             <p class="field-error" role="alert">{permissionError}</p>
           {/if}
         {:else if section === 'privacy'}
-          <h2 class="group-label mb-2 px-1">Capture</h2>
+          <h2 class="group-label mb-2 px-1">{$t.settings.groups.capture}</h2>
           <section class="card mb-6 divide-y divide-line">
             <SettingRow
               id="ignore_sensitive"
-              label="Ignore passwords"
+              label={$t.settings.privacy.ignorePasswords}
               description={IS_MAC || IS_WINDOWS
-                ? 'Skip copies that password managers mark as concealed or transient.'
-                : "Not available on Linux: Clipsa doesn't detect copies from password managers there."}
+                ? $t.settings.privacy.ignorePasswordsDesc
+                : $t.settings.privacy.ignorePasswordsLinuxDesc}
             >
               <Switch
                 slot="control"
@@ -382,7 +407,7 @@
                 on:change={(e) => toggle('ignore_sensitive', e.detail)}
               />
             </SettingRow>
-            <SettingRow id="capture_images" label="Capture images" description="Save copied images (stored as PNG).">
+            <SettingRow id="capture_images" label={$t.settings.privacy.captureImages} description={$t.settings.privacy.captureImagesDesc}>
               <Switch
                 slot="control"
                 id="capture_images"
@@ -392,20 +417,20 @@
               />
             </SettingRow>
             <div class="px-4 py-3.5">
-              <label for="excluded_app_input" class="block text-sm font-medium text-fg">Excluded apps</label>
+              <label for="excluded_app_input" class="block text-sm font-medium text-fg">{$t.settings.privacy.excludedApps}</label>
               <p class="mt-0.5 text-xs leading-relaxed text-muted">
                 {#if IS_MAC}
-                  Nothing is saved while one of these apps is in front. Use the app's bundle identifier (e.g.
-                  <code class="rounded-sm bg-fg/6 px-1 text-[11px] text-fg-2">com.1password.1password</code>).
+                  {$t.settings.privacy.excludedAppsMacBefore}
+                  <code class="rounded-sm bg-fg/6 px-1 text-[11px] text-fg-2">com.1password.1password</code>{$t.settings.privacy.excludedAppsAfter}
                 {:else if IS_WINDOWS}
-                  Nothing is saved while one of these apps is in front. Use the app's executable name (e.g.
-                  <code class="rounded-sm bg-fg/6 px-1 text-[11px] text-fg-2">KeePass.exe</code>).
+                  {$t.settings.privacy.excludedAppsWinBefore}
+                  <code class="rounded-sm bg-fg/6 px-1 text-[11px] text-fg-2">KeePass.exe</code>{$t.settings.privacy.excludedAppsAfter}
                 {:else}
-                  Not available on Linux: Clipsa can't tell which app a copy comes from there.
+                  {$t.settings.privacy.excludedAppsLinuxDesc}
                 {/if}
               </p>
               {#if draft.excluded_apps.length > 0}
-                <ul class="mt-3 divide-y divide-line overflow-hidden rounded-lg border border-line" aria-label="Excluded apps">
+                <ul class="mt-3 divide-y divide-line overflow-hidden rounded-lg border border-line" aria-label={$t.settings.privacy.excludedApps}>
                   {#each draft.excluded_apps as app}
                     <li class="flex items-center gap-2 bg-fg/1.5 py-1 pl-3 pr-1">
                       <Icon name="shield" size={14} class="shrink-0 text-subtle" />
@@ -413,8 +438,8 @@
                       <button
                         type="button"
                         class="icon-btn-sm hover:bg-danger/10 hover:text-danger"
-                        title={`Remove ${app}`}
-                        aria-label={`Remove ${app}`}
+                        title={$t.settings.privacy.removeApp(app)}
+                        aria-label={$t.settings.privacy.removeApp(app)}
                         on:click={() => removeExcludedApp(app)}
                       >
                         <Icon name="x" size={14} />
@@ -436,7 +461,7 @@
                   on:input={() => (fieldErrors = { ...fieldErrors, excluded_apps: undefined })}
                 />
                 <button type="submit" class="btn-secondary" disabled={!newExcludedApp.trim()}>
-                  <Icon name="plus" size={14} /> Add
+                  <Icon name="plus" size={14} /> {$t.common.add}
                 </button>
               </form>
               {#if fieldErrors.excluded_apps}
@@ -445,23 +470,21 @@
             </div>
           </section>
 
-          <h2 class="group-label mb-2 px-1">Privacy lock</h2>
+          <h2 class="group-label mb-2 px-1">{$t.settings.groups.privacyLock}</h2>
           <section class="card divide-y divide-line">
             <SettingRow
               id="app_lock"
-              label={IS_WINDOWS ? 'Require Windows Hello to open Clipsa' : 'Require Touch ID or password to open Clipsa'}
+              label={IS_WINDOWS ? $t.settings.privacy.appLockWin : $t.settings.privacy.appLockOther}
               error={fieldErrors.app_lock}
               disabled={!$lockState.supported && !draft.app_lock}
             >
               <svelte:fragment slot="description">
                 {#if $lockState.supported}
-                  Hides your history and the quick picker until you authenticate. You will be asked to confirm when
-                  turning this on.
+                  {$t.settings.privacy.appLockSupportedDesc}
                 {:else if IS_WINDOWS}
-                  Not available: set up Windows Hello (PIN, face or fingerprint) in Windows Settings → Accounts →
-                  Sign-in options, then restart Clipsa.
+                  {$t.settings.privacy.appLockWinUnsupported}
                 {:else}
-                  Not available on this system: Clipsa can't ask for Touch ID, a password or Windows Hello here.
+                  {$t.settings.privacy.appLockOtherUnsupported}
                 {/if}
               </svelte:fragment>
               <Switch
@@ -475,15 +498,15 @@
             </SettingRow>
             <SettingRow
               id="lock_after_minutes"
-              label="Lock after"
-              description="Time after every Clipsa window is hidden before it locks again."
+              label={$t.settings.privacy.lockAfter}
+              description={$t.settings.privacy.lockAfterDesc}
               error={fieldErrors.lock_after_minutes}
               disabled={!draft.app_lock}
             >
               <select
                 slot="control"
                 id="lock_after_minutes"
-                class="input w-52"
+                class="input w-56"
                 aria-describedby="lock_after_minutes-desc"
                 disabled={!draft.app_lock}
                 bind:value={draft.lock_after_minutes}
@@ -499,8 +522,8 @@
           <section class="card mb-6 divide-y divide-line">
             <SettingRow
               id="max_items"
-              label="Maximum items"
-              description="Least recently used items are deleted beyond this limit (10–100,000). Pinned items are never deleted."
+              label={$t.settings.retention.maxItems}
+              description={$t.settings.retention.maxItemsDesc}
               error={fieldErrors.max_items}
             >
               <input
@@ -518,8 +541,8 @@
             </SettingRow>
             <SettingRow
               id="auto_cleanup_days"
-              label="Delete items older than"
-              description="In days. 0 keeps items forever (up to the maximum above)."
+              label={$t.settings.retention.autoCleanupDays}
+              description={$t.settings.retention.autoCleanupDaysDesc}
               error={fieldErrors.auto_cleanup_days}
             >
               <div slot="control" class="flex items-center gap-2">
@@ -534,7 +557,7 @@
                   bind:value={draft.auto_cleanup_days}
                   on:change={(e) => commitNumber('auto_cleanup_days', e.currentTarget.value)}
                 />
-                <span class="text-sm text-muted">days</span>
+                <span class="text-sm text-muted">{$t.settings.retention.daysUnit}</span>
               </div>
             </SettingRow>
           </section>
@@ -542,9 +565,10 @@
             <div class="flex items-center gap-3 rounded-xl border border-line px-4 py-3 text-sm text-muted">
               <Icon name="archive" size={16} class="shrink-0 text-subtle" />
               <span>
-                Currently stored: <span class="font-medium text-fg">{$stats.total_items.toLocaleString()}</span>
-                {$stats.total_items === 1 ? 'item' : 'items'} ·
-                <span class="font-medium text-fg">{formatBytes($stats.total_size_bytes)}</span>, encrypted on this device.
+                {$t.settings.retention.currentlyStoredBefore}
+                <span class="font-medium text-fg">{formatNumber($stats.total_items, $language)}</span>
+                {$t.common.itemsNoun($stats.total_items)} ·
+                <span class="font-medium text-fg">{formatBytes($stats.total_size_bytes, $language)}</span>{$t.settings.retention.currentlyStoredAfter}
               </span>
             </div>
           {/if}
@@ -552,15 +576,15 @@
           <section class="card divide-y divide-line">
             <div class="flex items-center justify-between gap-6 px-4 py-3.5">
               <div>
-                <p id="theme-label" class="text-sm font-medium text-fg">Theme</p>
-                <p class="mt-0.5 text-xs text-muted">System follows your OS light or dark mode.</p>
+                <p id="theme-label" class="text-sm font-medium text-fg">{$t.settings.appearance.theme}</p>
+                <p class="mt-0.5 text-xs text-muted">{$t.settings.appearance.themeDesc}</p>
               </div>
               <div
                 class="flex shrink-0 rounded-lg border border-line bg-fg/4 p-0.5"
                 role="radiogroup"
                 aria-labelledby="theme-label"
               >
-                {#each THEMES as [value, label]}
+                {#each themes as [value, label]}
                   <button
                     type="button"
                     role="radio"
@@ -575,7 +599,7 @@
                 {/each}
               </div>
             </div>
-            <SettingRow id="compact_mode" label="Compact list" description="Show one line per item.">
+            <SettingRow id="compact_mode" label={$t.settings.appearance.compactMode} description={$t.settings.appearance.compactModeDesc}>
               <Switch
                 slot="control"
                 id="compact_mode"
@@ -584,7 +608,7 @@
                 on:change={(e) => toggle('compact_mode', e.detail)}
               />
             </SettingRow>
-            <SettingRow id="show_timestamps" label="Show timestamps" description="Show when each item was last used.">
+            <SettingRow id="show_timestamps" label={$t.settings.appearance.showTimestamps} description={$t.settings.appearance.showTimestampsDesc}>
               <Switch
                 slot="control"
                 id="show_timestamps"
@@ -595,8 +619,8 @@
             </SettingRow>
             <SettingRow
               id="items_per_page"
-              label="Items per page"
-              description="How many items “Load more” fetches (10–200)."
+              label={$t.settings.appearance.itemsPerPage}
+              description={$t.settings.appearance.itemsPerPageDesc}
               error={fieldErrors.items_per_page}
             >
               <input
@@ -615,12 +639,12 @@
           </section>
         {:else if section === 'shortcuts'}
           <section class="card mb-6">
-            <SettingRow id="global_hotkey" label="Quick picker shortcut" error={fieldErrors.global_hotkey}>
+            <SettingRow id="global_hotkey" label={$t.settings.shortcuts.globalHotkey} error={fieldErrors.global_hotkey}>
               <svelte:fragment slot="description">
-                Opens the quick picker from any app, e.g. <code class="rounded-sm bg-fg/6 px-1 text-[11px] text-fg-2"
+                {$t.settings.shortcuts.globalHotkeyBefore} <code class="rounded-sm bg-fg/6 px-1 text-[11px] text-fg-2"
                   >CmdOrCtrl+Shift+V</code
                 >
-                or <code class="rounded-sm bg-fg/6 px-1 text-[11px] text-fg-2">Alt+Space</code>. Leave empty to disable.
+                {$t.settings.shortcuts.globalHotkeyOr} <code class="rounded-sm bg-fg/6 px-1 text-[11px] text-fg-2">Alt+Space</code>{$t.settings.shortcuts.globalHotkeyAfter}
               </svelte:fragment>
               <input
                 slot="control"
@@ -628,7 +652,7 @@
                 type="text"
                 class="input w-48 font-mono text-xs {fieldErrors.global_hotkey ? 'input-invalid' : ''}"
                 aria-describedby="global_hotkey-desc"
-                placeholder="Disabled"
+                placeholder={$t.settings.shortcuts.disabledPlaceholder}
                 autocapitalize="off"
                 autocomplete="off"
                 spellcheck="false"
@@ -636,17 +660,17 @@
                 on:change={(e) => commit('global_hotkey', e.currentTarget.value.trim())}
               />
               <div class="mt-3 flex items-center gap-2 rounded-lg border border-dashed border-line bg-fg/2 px-3 py-2.5">
-                <span class="text-xs text-muted">Shortcut</span>
+                <span class="text-xs text-muted">{$t.settings.shortcuts.shortcutPreview}</span>
                 {#if hotkeyPreview.length}
                   <Keys keys={hotkeyPreview} />
                 {:else}
-                  <span class="text-xs text-subtle">Off</span>
+                  <span class="text-xs text-subtle">{$t.settings.shortcuts.off}</span>
                 {/if}
               </div>
             </SettingRow>
           </section>
 
-          <h2 class="group-label mb-2 px-1">In the quick picker</h2>
+          <h2 class="group-label mb-2 px-1">{$t.settings.groups.quickPickerKeys}</h2>
           <section class="card mb-6 divide-y divide-line text-sm">
             {#each pickerKeys as [keys, text]}
               <div class="flex items-center justify-between gap-4 px-4 py-2.5">
@@ -656,7 +680,7 @@
             {/each}
           </section>
 
-          <h2 class="group-label mb-2 px-1">In this window</h2>
+          <h2 class="group-label mb-2 px-1">{$t.settings.groups.windowKeys}</h2>
           <section class="card divide-y divide-line text-sm">
             {#each windowKeys as [keys, text]}
               <div class="flex items-center justify-between gap-4 px-4 py-2.5">
@@ -669,8 +693,8 @@
           <section class="card mb-4 divide-y divide-line">
             <SettingRow
               id="check_for_updates"
-              label="Automatically check for updates"
-              description="Asks GitHub Releases for a newer version at startup and once a day. This is the only network request Clipsa makes."
+              label={$t.settings.updates.checkForUpdates}
+              description={$t.settings.updates.checkForUpdatesDesc}
             >
               <Switch
                 slot="control"
@@ -682,10 +706,10 @@
             </SettingRow>
             <SettingRow
               id="auto_install_updates"
-              label="Automatically download and install updates"
+              label={$t.settings.updates.autoInstallUpdates}
               description={IS_WINDOWS
-                ? 'Installs new versions in the background without asking. Clipsa restarts to finish installing.'
-                : 'Installs new versions in the background without asking; they are used the next time Clipsa starts.'}
+                ? $t.settings.updates.autoInstallWinDesc
+                : $t.settings.updates.autoInstallOtherDesc}
               disabled={!draft.check_for_updates}
             >
               <Switch
@@ -700,9 +724,9 @@
           </section>
           <div class="flex flex-wrap items-center gap-3">
             <button type="button" class="btn-secondary" on:click={openUpdater}>
-              <Icon name="download" size={14} /> Check for Updates…
+              <Icon name="download" size={14} /> {$t.settings.updates.checkNow}
             </button>
-            {#if version}<span class="text-xs text-muted">You have Clipsa {version}.</span>{/if}
+            {#if version}<span class="text-xs text-muted">{$t.settings.updates.currentVersion(version)}</span>{/if}
           </div>
           {#if updaterError}
             <p class="field-error" role="alert">{updaterError}</p>
@@ -716,48 +740,48 @@
             <div class="relative flex items-center gap-4">
               <img src={appIcon} alt="" class="h-16 w-16 drop-shadow-lg" draggable="false" />
               <div>
-                <h2 class="text-lg font-semibold text-fg">Clipsa</h2>
+                <h2 class="text-lg font-semibold text-fg">{$t.common.appName}</h2>
                 <p class="text-sm text-muted">
-                  {version ? `Version ${version}` : 'Version …'} · {$buildInfo.edition === 'app_store'
-                    ? 'Mac App Store'
-                    : 'Direct download'}
+                  {$t.settings.about.version(version)} · {$buildInfo.edition === 'app_store'
+                    ? $t.settings.about.macAppStore
+                    : $t.settings.about.directDownload}
                 </p>
               </div>
             </div>
             <p class="relative mt-4 text-sm text-fg-2">
-              A private clipboard manager. History is encrypted on this device and never leaves it.
+              {$t.settings.about.tagline}
             </p>
           </section>
 
-          <h2 class="group-label mb-2 px-1">Links</h2>
+          <h2 class="group-label mb-2 px-1">{$t.settings.groups.links}</h2>
           <section class="card mb-6 divide-y divide-line">
-            {#each LINKS as [label, display, url]}
+            {#each links as [label, display, url]}
               <div class="flex items-center gap-3 px-4 py-2.5">
                 <Icon name="link" size={15} class="shrink-0 text-subtle" />
-                <span class="w-28 shrink-0 text-sm text-fg">{label}</span>
+                <span class="w-40 shrink-0 text-sm text-fg">{label}</span>
                 <span class="min-w-0 flex-1 select-text truncate font-mono text-xs text-muted">{display}</span>
-                <button type="button" class="btn-ghost" aria-label={`Open ${label} in your browser`} on:click={() => openLink(url)}>
-                  Open <Icon name="external" size={13} />
+                <button type="button" class="btn-ghost" aria-label={$t.settings.about.openAria(label)} on:click={() => openLink(url)}>
+                  {$t.common.open} <Icon name="external" size={13} />
                 </button>
               </div>
             {/each}
             <div class="flex items-center gap-3 px-4 py-2.5">
-              <span class="min-w-0 flex-1 text-sm text-fg-2">If Clipsa is useful to you, a star on GitHub helps others find it.</span>
-              <button type="button" class="btn-ghost" aria-label="Star Clipsa on GitHub in your browser" on:click={() => openLink(REPO_URL)}>
-                Star on GitHub <Icon name="external" size={13} />
+              <span class="min-w-0 flex-1 text-sm text-fg-2">{$t.settings.about.starText}</span>
+              <button type="button" class="btn-ghost" aria-label={$t.settings.about.starAria} on:click={() => openLink(REPO_URL)}>
+                {$t.settings.about.starButton} <Icon name="external" size={13} />
               </button>
             </div>
           </section>
 
-          <h2 class="group-label mb-2 px-1">Reset</h2>
+          <h2 class="group-label mb-2 px-1">{$t.settings.groups.reset}</h2>
           <section class="card">
             <SettingRow
               id="reset_settings"
-              label="Reset to defaults"
-              description="Restores every setting to its default. Your clipboard history and pinned items are not touched."
+              label={$t.settings.about.resetLabel}
+              description={$t.settings.about.resetDesc}
             >
               <button slot="control" id="reset_settings" type="button" class="btn-secondary text-danger" on:click={() => (confirmingReset = true)}>
-                Reset…
+                {$t.settings.about.resetButton}
               </button>
             </SettingRow>
           </section>
@@ -768,9 +792,9 @@
 
   <ConfirmDialog
     open={confirmingReset}
-    title="Reset all settings?"
-    message="Every setting goes back to its default, including the shortcut, retention and privacy lock. History and pinned items are kept."
-    confirmLabel="Reset everything"
+    title={$t.settings.about.resetConfirmTitle}
+    message={$t.settings.about.resetConfirmMessage}
+    confirmLabel={$t.settings.about.resetConfirmButton}
     on:confirm={reset}
     on:cancel={() => (confirmingReset = false)}
   />
