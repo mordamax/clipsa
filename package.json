@@ -7,6 +7,7 @@
     "dev": "vite dev",
     "build": "vite build",
     "preview": "vite preview",
+    "test": "vitest run",
     "check": "svelte-kit sync && svelte-check --tsconfig ./jsconfig.json",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./jsconfig.json --watch",
     "tauri": "tauri",
@@ -40,6 +41,7 @@
     "tailwindcss": "4.3.5",
     "typescript": "~6.0.3",
     "vite": "^8.4.1",
+    "vitest": "^5.1.2",
     "wrangler": "4.171.0"
   }
 }

@@ -23,7 +23,7 @@
   import type { ContentType, HistoryPage, ItemView, Permissions } from '#lib/types/clipboard.ts';
   import { errorMessage } from '#lib/utils/errors.ts';
   import { IS_MAC, MOD_KEY } from '#lib/utils/format.ts';
-  import { contentTypeLabel, getTypeFilters, groupItems } from '#lib/utils/items.ts';
+  import { getTypeFilters, groupItems } from '#lib/utils/items.ts';
 
   type Filter = ContentType | '' | 'pinned';
 
@@ -424,7 +424,7 @@
         {#if current}
           <div class="flex shrink-0 items-center gap-2 px-4 pb-1 pt-3">
             <span class="min-w-0 truncate text-sm font-semibold text-fg">
-              {current.title ?? (current.readable ? contentTypeLabel(current.content_type, $language) : $t.history.unreadableItem)}
+              {current.title ?? (current.readable ? $t.contentType[current.content_type] : $t.history.unreadableItem)}
             </span>
             {#if current.pinned}
               <span class="badge-accent shrink-0"><Icon name="pin" size={10} filled /> {$t.common.pinned}</span>
@@ -448,7 +448,7 @@
     <footer class="flex h-10 shrink-0 items-center gap-4 border-t border-line bg-canvas/60 px-4 text-xs text-muted">
       <span class="flex min-w-0 items-center gap-1.5 truncate">
         <Icon name="clipboard" size={13} class="shrink-0 text-subtle" />
-        <span class="truncate">{items.length === LIMIT ? `${LIMIT}+` : items.length} {$t.common.itemsCount(items.length).replace(/^\S+\s*/, '')}</span>
+        <span class="truncate">{items.length === LIMIT ? `${LIMIT}+` : items.length} {$t.common.itemsNoun(items.length)}</span>
       </span>
       <span class="ml-auto flex shrink-0 items-center gap-3.5">
         {#if $buildInfo.auto_paste && canPaste}

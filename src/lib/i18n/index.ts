@@ -1,20 +1,22 @@
-import { derived, get } from 'svelte/store';
+import { derived } from 'svelte/store';
+import { buildInfo } from '#lib/stores/build.ts';
 import { settings } from '#lib/stores/settings.ts';
-import type { Language } from '#lib/types/settings.ts';
-import { en, type Messages } from './en.ts';
-import { uk } from './uk.ts';
+import {
+  DICTIONARIES,
+  SUPPORTED_LANGUAGES,
+  localeTag,
+  messagesFor,
+  resolveLanguage,
+  setActiveLanguage,
+  type Messages
+} from './dictionaries.ts';
 
-export type { Messages };
+export { SUPPORTED_LANGUAGES, localeTag, messagesFor, resolveLanguage, type Messages };
 
-const DICTIONARIES: Record<Language, Messages> = { en, uk };
+export const language = derived([settings, buildInfo], ([$settings, $buildInfo]) =>
+  resolveLanguage($settings.language, $buildInfo.system_language)
+);
 
-export const language = derived(settings, ($settings) => $settings.language);
-export const t = derived(language, ($lang) => DICTIONARIES[$lang] ?? en);
+language.subscribe(setActiveLanguage);
 
-export function messagesFor(lang: Language = get(settings).language): Messages {
-  return DICTIONARIES[lang] ?? en;
-}
-
-export function localeTag(lang: Language = get(settings).language): string {
-  return lang === 'uk' ? 'uk-UA' : 'en-US';
-}
+export const t = derived(language, ($lang) => DICTIONARIES[$lang]);

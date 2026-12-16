@@ -2,4 +2,4 @@
 "clipsa": minor:added
 ---
 
-Added full Ukrainian translation (`Українська` / `English`) with a language switcher in **Settings → General**.
+Clipsa is available in Ukrainian: it follows your system language by default, or you can choose **Українська** in **Settings → General**.

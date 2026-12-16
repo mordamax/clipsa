@@ -4,11 +4,12 @@
   import appIcon from '../../../src-tauri/icons/128x128@2x.png';
   import Icon from './Icon.svelte';
   import Keys from './Keys.svelte';
-  import { t } from '#lib/i18n/index.ts';
+  import { SUPPORTED_LANGUAGES, t } from '#lib/i18n/index.ts';
   import { buildInfo, buildInfoLoaded, ensureBuildInfo } from '#lib/stores/build.ts';
   import { handleLockedError } from '#lib/stores/lock.ts';
   import { settings, updateSettings } from '#lib/stores/settings.ts';
   import type { Permissions } from '#lib/types/clipboard.ts';
+  import type { Language } from '#lib/types/settings.ts';
   import { errorMessage } from '#lib/utils/errors.ts';
   import { IS_MAC, IS_WINDOWS, MOD_KEY, hotkeyParts } from '#lib/utils/format.ts';
 
@@ -34,11 +35,18 @@
   $: canContinue = step !== setupStep || canFinish;
   $: appStore = $buildInfo.edition === 'app_store';
 
+  const POINT_ICONS = ['lock', 'shield', 'sliders'] as const;
+
   $: points = $t.onboarding.points;
+  $: languages = [['system', $t.settings.language.system], ...SUPPORTED_LANGUAGES] as [Language, string][];
   $: updateChoices = [
     ['yes', $t.onboarding.updateYes],
     ['no', $t.onboarding.updateNo]
   ] as ['yes' | 'no', string][];
+
+  function setLanguage(lang: Language) {
+    if (lang !== $settings.language) updateSettings({ language: lang }).catch((err) => console.warn('Language change failed:', err));
+  }
 
   async function refreshPermissions() {
     try {
@@ -134,7 +142,28 @@
     </div>
 
     {#if step === 0}
-      <p class="eyebrow mt-6">{$t.onboarding.step0Eyebrow}</p>
+      <div class="mt-6 flex items-center justify-between gap-3">
+        <p class="eyebrow">{$t.onboarding.step0Eyebrow}</p>
+        <div
+          class="flex shrink-0 rounded-lg border border-line bg-fg/4 p-0.5"
+          role="radiogroup"
+          aria-label={$t.settings.language.label}
+        >
+          {#each languages as [value, label]}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={$settings.language === value}
+              class="focus-ring h-6 rounded-md px-2 text-xs font-medium transition-colors {$settings.language === value
+                ? 'bg-surface text-fg shadow-xs dark:bg-hover'
+                : 'text-muted hover:text-fg'}"
+              on:click={() => setLanguage(value)}
+            >
+              {label}
+            </button>
+          {/each}
+        </div>
+      </div>
       <h1 bind:this={heading} tabindex="-1" class="mt-1.5 text-2xl font-semibold tracking-tight text-fg outline-hidden">
         {$t.onboarding.step0Title}
       </h1>
@@ -142,10 +171,10 @@
         {$t.onboarding.step0Desc}
       </p>
       <ul class="mt-5 space-y-3">
-        {#each points as point}
+        {#each points as point, i}
           <li class="flex gap-3">
             <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent-text dark:bg-accent/20">
-              <Icon name={point.icon} size={16} />
+              <Icon name={POINT_ICONS[i]} size={16} />
             </span>
             <span>
               <span class="block text-sm font-medium text-fg">{point.title}</span>
@@ -175,11 +204,11 @@
       {/if}
       <dl class="mt-4 grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 text-sm">
         <dt><Keys keys={['↵']} label={$t.picker.enterLabel} /></dt>
-        <dd class="text-fg-2">{$buildInfo.auto_paste ? $t.onboarding.keyEnterPaste : $t.onboarding.keyEnterCopy}</dd>
+        <dd class="text-fg-2">{$buildInfo.auto_paste ? $t.settings.shortcuts.keyPaste : $t.settings.shortcuts.keyCopyThenV}</dd>
         <dt><Keys keys={['⇧', '↵']} label={$t.picker.shiftEnterLabel} /></dt>
         <dd class="text-fg-2">{$settings.paste_plain_text ? $t.onboarding.keyShiftKeep : $t.onboarding.keyShiftPlain}</dd>
         <dt><Keys keys={[MOD_KEY, '1–9']} label={$t.onboarding.modOneToNineLabel(MOD_KEY)} /></dt>
-        <dd class="text-fg-2">{$buildInfo.auto_paste ? $t.onboarding.keyNthPaste : $t.onboarding.keyNthCopy}</dd>
+        <dd class="text-fg-2">{$buildInfo.auto_paste ? $t.settings.shortcuts.keyPasteNth : $t.settings.shortcuts.keyCopyNth}</dd>
       </dl>
       <p class="mt-4 text-xs text-subtle">
         {$t.onboarding.trayNote}

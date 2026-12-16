@@ -1,10 +1,10 @@
-import { messagesFor } from '#lib/i18n/index.ts';
+import { messagesFor } from '#lib/i18n/dictionaries.ts';
 import type { ContentType, ItemView } from '#lib/types/clipboard.ts';
-import type { Language } from '#lib/types/settings.ts';
+import type { SupportedLanguage } from '#lib/types/settings.ts';
 import { formatBytes, formatDayGroup } from '#lib/utils/format.ts';
 
 /** Type filters offered above lists ('' = all). */
-export function getTypeFilters(lang: Language = 'en'): [ContentType | '', string][] {
+export function getTypeFilters(lang: SupportedLanguage): [ContentType | '', string][] {
   const c = messagesFor(lang).contentType;
   return [
     ['', c.all],
@@ -13,10 +13,6 @@ export function getTypeFilters(lang: Language = 'en'): [ContentType | '', string
     ['image', c.imageChip],
     ['files', c.files]
   ];
-}
-
-export function contentTypeLabel(type: ContentType, lang: Language = 'en'): string {
-  return messagesFor(lang).contentType[type];
 }
 
 /** Single-line preview: whitespace (including newlines) collapsed. */
@@ -41,7 +37,7 @@ export function fileName(path: string): string {
 }
 
 /** Main line of a row: the item's name, else its first line of content. */
-export function itemHeading(item: ItemView, lang: Language = 'en'): string {
+export function itemHeading(item: ItemView, lang: SupportedLanguage): string {
   const m = messagesFor(lang);
   if (!item.readable) return m.preview.couldNotDecrypt;
   if (item.title) return item.title;
@@ -57,7 +53,7 @@ export function itemHeading(item: ItemView, lang: Language = 'en'): string {
 }
 
 /** Secondary details of a row: what it is or contains, and how big. */
-export function itemMeta(item: ItemView, lang: Language = 'en'): string[] {
+export function itemMeta(item: ItemView, lang: SupportedLanguage): string[] {
   const m = messagesFor(lang);
   const parts: string[] = [];
   if (!item.readable) {
@@ -111,8 +107,8 @@ export interface ItemGroup {
 export function groupItems(
   items: ItemView[],
   pinnedFirst: boolean,
-  now = Date.now(),
-  lang: Language = 'en'
+  now: number,
+  lang: SupportedLanguage
 ): ItemGroup[] {
   const pinnedLabel = messagesFor(lang).common.pinned;
   const groups: ItemGroup[] = [];

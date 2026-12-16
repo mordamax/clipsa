@@ -10,6 +10,11 @@ export function pluralUk(n: number, one: string, few: string, many: string): str
 }
 
 export const uk: Messages = {
+  meta: {
+    nativeName: 'Українська',
+    locale: 'uk-UA',
+    byteUnits: ['Б', 'КБ', 'МБ', 'ГБ']
+  },
   common: {
     appName: 'Clipsa',
     cancel: 'Скасувати',
@@ -39,6 +44,7 @@ export const uk: Messages = {
     continue: 'Далі',
     optional: '(необов’язково)',
     itemsCount: (n: number) => `${n.toLocaleString('uk-UA')} ${pluralUk(n, 'елемент', 'елементи', 'елементів')}`,
+    itemsNoun: (n: number) => pluralUk(n, 'елемент', 'елементи', 'елементів'),
     linesCount: (n: number) => `${n.toLocaleString('uk-UA')} ${pluralUk(n, 'рядок', 'рядки', 'рядків')}`,
     filesCount: (n: number) => `${n.toLocaleString('uk-UA')} ${pluralUk(n, 'файл', 'файли', 'файлів')}`,
     charsCount: (n: number) => `${n >= 300 ? '300+' : n} симв.`,
@@ -217,8 +223,7 @@ export const uk: Messages = {
     language: {
       label: 'Мова інтерфейсу',
       description: 'Оберіть мову, якою відображається інтерфейс Clipsa.',
-      ukrainian: 'Українська',
-      english: 'English'
+      system: 'Системна'
     },
     general: {
       enableMonitoring: 'Відстежувати буфер обміну',
@@ -350,17 +355,14 @@ export const uk: Messages = {
     step0Desc: 'Clipsa зберігає приватну історію всього, що ви копіюєте, щоб ви могли знайти це знову і вставити будь-де.',
     points: [
       {
-        icon: 'lock' as const,
         title: 'Залишається на пристрої',
         text: 'Історія шифрується ключем із системного сховища ключів. Нічого не надсилається в мережу.'
       },
       {
-        icon: 'shield' as const,
         title: 'Пропускає секрети',
         text: 'Копії, які менеджери паролів позначають як приховані, ніколи не зберігаються.'
       },
       {
-        icon: 'sliders' as const,
         title: 'Ви керуєте',
         text: 'Призупиняйте запис у будь-який момент, виключайте програми й налаштовуйте термін зберігання.'
       }
@@ -369,12 +371,8 @@ export const uk: Messages = {
     step1Title: 'Одна комбінація — у будь-якій програмі.',
     step1WithHotkey: 'Натисніть її будь-де, щоб відкрити швидкий вибір. Вводьте текст для фільтрації і вставляйте з клавіатури.',
     step1NoHotkey: 'Гарячу клавішу швидкого вибору вимкнено. Її можна задати в Налаштуваннях → Клавіші.',
-    keyEnterPaste: 'Вставити в попередню програму',
-    keyEnterCopy: 'Копіювати, потім натисніть ⌘V для вставки',
     keyShiftKeep: 'Зберігати форматування',
     keyShiftPlain: 'Як простий текст',
-    keyNthPaste: 'Вставити один із перших дев’яти елементів',
-    keyNthCopy: 'Копіювати один із перших дев’яти елементів',
     modOneToNineLabel: (modKey: string) => `${modKey} від 1 до 9`,
     trayNote: 'Clipsa продовжує працювати в рядку меню чи системному треї після закриття вікна.',
     step2Eyebrow: 'Налаштування',
@@ -443,5 +441,46 @@ export const uk: Messages = {
     today: 'Сьогодні',
     yesterday: 'Вчора',
     earlier: 'Раніше'
+  },
+  errors: {
+    exact: {
+      'Unknown error': 'Невідома помилка',
+      'This item no longer exists': 'Цей елемент більше не існує',
+      "Images can't be pasted as plain text": 'Зображення не можна вставити як простий текст',
+      'A snippet needs some text': 'Фрагмент має містити текст',
+      'Only text items can be edited': 'Можна редагувати лише текстові елементи',
+      "The text can't be empty": 'Текст не може бути порожнім',
+      "Your history isn't open yet: Clipsa is waiting for its encryption key.":
+        'Історію ще не відкрито: Clipsa очікує на ключ шифрування.',
+      'The keychain is locked until the Mac is unlocked':
+        'В’язка ключів заблокована, доки Mac не розблоковано',
+      'Pasting into other apps is not available in the App Store edition. Copy the item and press ⌘V.':
+        'Вставка в інші програми недоступна у версії з App Store. Скопіюйте елемент і натисніть ⌘V.',
+      "App lock isn't available on this device": 'Блокування програми недоступне на цьому пристрої',
+      'App lock is not available on this platform': 'Блокування програми недоступне на цій платформі',
+      'Authentication cancelled': 'Підтвердження скасовано',
+      'Pasting needs accessibility permission': 'Для вставки потрібен дозвіл доступності',
+      'Launch at login is unavailable': 'Автозапуск під час входу недоступний',
+      'max_items must be between 10 and 100000': 'Значення має бути від 10 до 100 000',
+      'auto_cleanup_days must be between 0 and 3650': 'Значення має бути від 0 до 3650',
+      'items_per_page must be between 10 and 200': 'Значення має бути від 10 до 200',
+      'lock_after_minutes must be between 0 and 1440': 'Значення має бути від 0 до 1440',
+      'only update preferences can be changed here': 'Тут можна змінювати лише налаштування оновлень',
+      'Clipsa is locked': 'Clipsa заблоковано'
+    },
+    prefixes: {
+      'Invalid setting': 'Некоректне налаштування',
+      'Clipboard error': 'Помилка буфера обміну',
+      'Encryption error': 'Помилка шифрування',
+      'Decryption error': 'Помилка розшифрування',
+      'Key management error': 'Помилка керування ключами',
+      'Database error': 'Помилка бази даних',
+      'Storage error': 'Помилка сховища',
+      'Platform error': 'Системна помилка'
+    },
+    invalidHotkey: (hotkey: string, reason: string) => `Некоректна гаряча клавіша «${hotkey}»: ${reason}`,
+    hotkeyRegisterFailed: (hotkey: string, reason: string) =>
+      `Не вдалося зареєструвати гарячу клавішу «${hotkey}»: ${reason}`,
+    windowsHelloFailed: (code: string) => `Помилка перевірки Windows Hello (${code})`
   }
 };

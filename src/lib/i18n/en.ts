@@ -3,6 +3,11 @@ export function pluralEn(n: number, one: string, many: string): string {
 }
 
 export const en = {
+  meta: {
+    nativeName: 'English',
+    locale: undefined as string | undefined,
+    byteUnits: ['B', 'KB', 'MB', 'GB'] as readonly string[]
+  },
   common: {
     appName: 'Clipsa',
     cancel: 'Cancel',
@@ -31,9 +36,10 @@ export const en = {
     back: 'Back',
     continue: 'Continue',
     optional: '(optional)',
-    itemsCount: (n: number) => `${n.toLocaleString('en-US')} ${pluralEn(n, 'item', 'items')}`,
-    linesCount: (n: number) => `${n.toLocaleString('en-US')} ${pluralEn(n, 'line', 'lines')}`,
-    filesCount: (n: number) => `${n.toLocaleString('en-US')} ${pluralEn(n, 'file', 'files')}`,
+    itemsCount: (n: number) => `${n.toLocaleString()} ${pluralEn(n, 'item', 'items')}`,
+    itemsNoun: (n: number) => pluralEn(n, 'item', 'items'),
+    linesCount: (n: number) => `${n.toLocaleString()} ${pluralEn(n, 'line', 'lines')}`,
+    filesCount: (n: number) => `${n.toLocaleString()} ${pluralEn(n, 'file', 'files')}`,
     charsCount: (n: number) => `${n >= 300 ? '300+' : n} chars`,
     minutesLabel: (n: number) => (n === 0 ? 'Immediately when hidden' : `${n} ${pluralEn(n, 'minute', 'minutes')}`)
   },
@@ -94,7 +100,7 @@ export const en = {
     clickToCopy: 'Click to copy',
     loadMore: 'Load more',
     showingOf: (shown: number, total: number) =>
-      `Showing ${shown.toLocaleString('en-US')} of ${total.toLocaleString('en-US')}`,
+      `Showing ${shown.toLocaleString()} of ${total.toLocaleString()}`,
     noMatchesTitle: 'No matches',
     noMatchesDesc: 'Try another search or type filter.',
     noPinnedTitle: 'No pinned items',
@@ -209,8 +215,7 @@ export const en = {
     language: {
       label: 'Interface language',
       description: 'Choose the language used across Clipsa.',
-      ukrainian: 'Українська',
-      english: 'English'
+      system: 'System'
     },
     general: {
       enableMonitoring: 'Monitor clipboard',
@@ -342,17 +347,14 @@ export const en = {
     step0Desc: 'Clipsa keeps a private history of what you copy, so you can find it again and paste it anywhere.',
     points: [
       {
-        icon: 'lock' as const,
         title: 'Stays on this device',
         text: 'History is encrypted with a key kept in your system keychain. Nothing is uploaded.'
       },
       {
-        icon: 'shield' as const,
         title: 'Skips secrets',
         text: 'Copies that password managers mark as concealed are never saved.'
       },
       {
-        icon: 'sliders' as const,
         title: 'You decide',
         text: 'Pause capture any time, exclude apps, and set how long history is kept.'
       }
@@ -361,12 +363,8 @@ export const en = {
     step1Title: 'One shortcut, from any app.',
     step1WithHotkey: 'Press it anywhere to open the quick picker. Type to filter, then paste without leaving the keyboard.',
     step1NoHotkey: 'The quick picker shortcut is turned off. You can set one in Settings → Shortcuts.',
-    keyEnterPaste: 'Paste into the app you were using',
-    keyEnterCopy: 'Copy, then press ⌘V to paste',
     keyShiftKeep: 'Keep formatting',
     keyShiftPlain: 'As plain text',
-    keyNthPaste: 'Paste one of the first nine items',
-    keyNthCopy: 'Copy one of the first nine items',
     modOneToNineLabel: (modKey: string) => `${modKey} 1 to 9`,
     trayNote: 'Clipsa keeps running in the menu bar or system tray when you close its window.',
     step2Eyebrow: 'Set up',
@@ -435,6 +433,46 @@ export const en = {
     today: 'Today',
     yesterday: 'Yesterday',
     earlier: 'Earlier'
+  },
+  errors: {
+    exact: {
+      'Unknown error': 'Unknown error',
+      'This item no longer exists': 'This item no longer exists',
+      "Images can't be pasted as plain text": "Images can't be pasted as plain text",
+      'A snippet needs some text': 'A snippet needs some text',
+      'Only text items can be edited': 'Only text items can be edited',
+      "The text can't be empty": "The text can't be empty",
+      "Your history isn't open yet: Clipsa is waiting for its encryption key.":
+        "Your history isn't open yet: Clipsa is waiting for its encryption key.",
+      'The keychain is locked until the Mac is unlocked':
+        'The keychain is locked until the Mac is unlocked',
+      'Pasting into other apps is not available in the App Store edition. Copy the item and press ⌘V.':
+        'Pasting into other apps is not available in the App Store edition. Copy the item and press ⌘V.',
+      "App lock isn't available on this device": "App lock isn't available on this device",
+      'App lock is not available on this platform': 'App lock is not available on this platform',
+      'Authentication cancelled': 'Authentication cancelled',
+      'Pasting needs accessibility permission': 'Pasting needs accessibility permission',
+      'Launch at login is unavailable': 'Launch at login is unavailable',
+      'max_items must be between 10 and 100000': 'max_items must be between 10 and 100000',
+      'auto_cleanup_days must be between 0 and 3650': 'auto_cleanup_days must be between 0 and 3650',
+      'items_per_page must be between 10 and 200': 'items_per_page must be between 10 and 200',
+      'lock_after_minutes must be between 0 and 1440': 'lock_after_minutes must be between 0 and 1440',
+      'only update preferences can be changed here': 'only update preferences can be changed here',
+      'Clipsa is locked': 'Clipsa is locked'
+    },
+    prefixes: {
+      'Invalid setting': 'Invalid setting',
+      'Clipboard error': 'Clipboard error',
+      'Encryption error': 'Encryption error',
+      'Decryption error': 'Decryption error',
+      'Key management error': 'Key management error',
+      'Database error': 'Database error',
+      'Storage error': 'Storage error',
+      'Platform error': 'Platform error'
+    },
+    invalidHotkey: (hotkey: string, reason: string) => `invalid hotkey \`${hotkey}\`: ${reason}`,
+    hotkeyRegisterFailed: (hotkey: string, reason: string) => `hotkey \`${hotkey}\` could not be registered: ${reason}`,
+    windowsHelloFailed: (code: string) => `Windows Hello verification failed (${code})`
   }
 };
 

@@ -1,13 +1,8 @@
-import { localeTag, messagesFor } from '#lib/i18n/index.ts';
-import type { Language } from '#lib/types/settings.ts';
+import { localeTag, messagesFor } from '#lib/i18n/dictionaries.ts';
+import type { SupportedLanguage } from '#lib/types/settings.ts';
 
-const UNITS: Record<Language, readonly string[]> = {
-  en: ['B', 'KB', 'MB', 'GB'],
-  uk: ['Б', 'КБ', 'МБ', 'ГБ']
-};
-
-export function formatBytes(bytes: number, lang: Language = 'en'): string {
-  const units = UNITS[lang] ?? UNITS.en;
+export function formatBytes(bytes: number, lang: SupportedLanguage): string {
+  const units = messagesFor(lang).meta.byteUnits;
   let value = bytes;
   let unit = 0;
   while (value >= 1024 && unit < units.length - 1) {
@@ -17,11 +12,11 @@ export function formatBytes(bytes: number, lang: Language = 'en'): string {
   return `${unit === 0 ? value : value.toFixed(1)} ${units[unit]}`;
 }
 
-export function formatNumber(value: number, lang: Language = 'en'): string {
+export function formatNumber(value: number, lang: SupportedLanguage): string {
   return value.toLocaleString(localeTag(lang));
 }
 
-export function formatRelativeTime(iso: string, now = Date.now(), lang: Language = 'en'): string {
+export function formatRelativeTime(iso: string, now: number, lang: SupportedLanguage): string {
   const time = new Date(iso).getTime();
   if (Number.isNaN(time)) return '';
   const m = messagesFor(lang).dates;
@@ -36,7 +31,7 @@ export function formatRelativeTime(iso: string, now = Date.now(), lang: Language
   return new Date(time).toLocaleDateString(localeTag(lang));
 }
 
-export function formatDateTime(iso: string, lang: Language = 'en'): string {
+export function formatDateTime(iso: string, lang: SupportedLanguage): string {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleString(localeTag(lang));
 }
@@ -48,7 +43,7 @@ function startOfDay(time: number): number {
 }
 
 /** List section for a timestamp: "Today", "Yesterday", a weekday within the last week, else a date. */
-export function formatDayGroup(iso: string, now = Date.now(), lang: Language = 'en'): string {
+export function formatDayGroup(iso: string, now: number, lang: SupportedLanguage): string {
   const m = messagesFor(lang).dates;
   const time = new Date(iso).getTime();
   if (Number.isNaN(time)) return m.earlier;

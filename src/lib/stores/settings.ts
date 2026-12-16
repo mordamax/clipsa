@@ -1,4 +1,4 @@
-import { writable } from 'svelte/store';
+import { get, writable } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
 import { DEFAULT_SETTINGS, type AppSettings } from '#lib/types/settings.ts';
 import { errorMessage } from '#lib/utils/errors.ts';
@@ -36,7 +36,12 @@ export async function updateSettings(patch: Partial<AppSettings>): Promise<AppSe
   return next;
 }
 
-/** Restores defaults without bringing back the first-run screen. */
+/** Restores defaults without bringing back the first-run screen or changing language. */
 export function resetSettings(): Promise<AppSettings> {
-  return updateSettings({ ...DEFAULT_SETTINGS, excluded_apps: [], onboarding_completed: true });
+  return updateSettings({
+    ...DEFAULT_SETTINGS,
+    excluded_apps: [],
+    language: get(settings).language,
+    onboarding_completed: true
+  });
 }

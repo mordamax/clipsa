@@ -33,7 +33,7 @@
   import type { HistoryQuery, ItemView } from '#lib/types/clipboard.ts';
   import { errorMessage } from '#lib/utils/errors.ts';
   import { formatBytes, hotkeyParts } from '#lib/utils/format.ts';
-  import { contentTypeLabel, groupItems, itemHeading } from '#lib/utils/items.ts';
+  import { groupItems, itemHeading } from '#lib/utils/items.ts';
 
   type View = 'history' | 'pinned';
 
@@ -449,7 +449,7 @@
               <ItemThumb {item} size={38} />
               <div class="min-w-0 flex-1">
                 <h2 class="truncate text-[15px] font-semibold text-fg" title={item.title ?? undefined}>
-                  {item.title ?? (item.readable ? contentTypeLabel(item.content_type, $language) : $t.history.unreadableItem)}
+                  {item.title ?? (item.readable ? $t.contentType[item.content_type] : $t.history.unreadableItem)}
                 </h2>
                 <p class="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted">
                   {#if item.pinned}

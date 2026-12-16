@@ -6,7 +6,9 @@
   import { listen } from '@tauri-apps/api/event';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { initLock, refreshLockState, tryAutoUnlock } from '#lib/stores/lock.ts';
+  import { ensureBuildInfo } from '#lib/stores/build.ts';
   import { ensureSettings, settings } from '#lib/stores/settings.ts';
+  import { language } from '#lib/i18n/index.ts';
   import type { AppSettings, Theme } from '#lib/types/settings.ts';
 
   const currentWindow = getCurrentWindow();
@@ -21,7 +23,7 @@
   }
 
   $: applyTheme($settings.theme, systemDark);
-  $: document.documentElement.lang = $settings.language;
+  $: document.documentElement.lang = $language;
 
   onMount(() => {
     const onSchemeChange = (event: MediaQueryListEvent) => (systemDark = event.matches);
@@ -43,6 +45,7 @@
       });
     }
 
+    ensureBuildInfo();
     ensureSettings();
 
     // App lock: prompt once when the main window is (or becomes) visible while

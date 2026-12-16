@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::error::{ClipsaError, ClipsaResult};
+use crate::i18n::ResolvedLanguage;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -16,8 +17,19 @@ pub enum Theme {
 #[serde(rename_all = "lowercase")]
 pub enum Language {
     #[default]
+    System,
     En,
     Uk,
+}
+
+impl Language {
+    pub fn resolve(self) -> ResolvedLanguage {
+        match self {
+            Self::System => crate::platform::system_language(),
+            Self::En => ResolvedLanguage::En,
+            Self::Uk => ResolvedLanguage::Uk,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -68,7 +80,7 @@ impl Default for AppSettings {
             excluded_apps: Vec::new(),
             capture_images: true,
             theme: Theme::System,
-            language: Language::En,
+            language: Language::System,
             compact_mode: false,
             show_timestamps: true,
             items_per_page: 50,
@@ -217,6 +229,8 @@ mod tests {
         assert_eq!(uk.language, Language::Uk);
         let en = uk.merged(json!({ "language": "en" })).unwrap();
         assert_eq!(en.language, Language::En);
+        let system = en.merged(json!({ "language": "system" })).unwrap();
+        assert_eq!(system.language, Language::System);
     }
 
     #[cfg(feature = "self-update")]

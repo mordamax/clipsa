@@ -1,5 +1,7 @@
 import { writable } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
+import { detectBrowserLanguage } from '#lib/i18n/dictionaries.ts';
+import type { SupportedLanguage } from '#lib/types/settings.ts';
 
 /** Which distribution of Clipsa is running (from `get_build_info`). */
 export interface BuildInfo {
@@ -8,10 +10,17 @@ export interface BuildInfo {
   self_update: boolean;
   /** The picker can paste into the previous app (not in the App Store sandbox). */
   auto_paste: boolean;
+  /** OS language resolved to one Clipsa supports. */
+  system_language: SupportedLanguage;
 }
 
 /** Conservative defaults until loaded: no updater UI, paste allowed. */
-export const buildInfo = writable<BuildInfo>({ edition: 'direct', self_update: false, auto_paste: true });
+export const buildInfo = writable<BuildInfo>({
+  edition: 'direct',
+  self_update: false,
+  auto_paste: true,
+  system_language: detectBrowserLanguage()
+});
 export const buildInfoLoaded = writable(false);
 
 let loading: Promise<void> | null = null;

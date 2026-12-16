@@ -8,7 +8,7 @@
   import type { ItemView } from '#lib/types/clipboard.ts';
   import { errorMessage } from '#lib/utils/errors.ts';
   import { formatBytes, formatDateTime, formatNumber, formatRelativeTime } from '#lib/utils/format.ts';
-  import { contentTypeLabel, fileList, fileName, imageDimensions, itemHeading, looksLikeCode, textStats } from '#lib/utils/items.ts';
+  import { fileList, fileName, imageDimensions, itemHeading, looksLikeCode, textStats } from '#lib/utils/items.ts';
 
   export let item: ItemView;
   /** Tighter spacing for the quick picker. */
@@ -112,7 +112,7 @@
     class="grid shrink-0 grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-t border-line text-xs {dense ? 'px-4 py-2.5' : 'px-5 py-3'}"
   >
     <dt class="text-muted">{$t.preview.type}</dt>
-    <dd class="truncate text-right text-fg-2">{contentTypeLabel(item.content_type, $language)}</dd>
+    <dd class="truncate text-right text-fg-2">{$t.contentType[item.content_type]}</dd>
     {#if stats}
       <dt class="text-muted">{$t.preview.characters}</dt>
       <dd class="text-right tabular-nums text-fg-2">{formatNumber(stats.characters, $language)}</dd>

@@ -12,7 +12,7 @@
   import LockScreen from '#lib/components/LockScreen.svelte';
   import SettingRow from '#lib/components/SettingRow.svelte';
   import Switch from '#lib/components/Switch.svelte';
-  import { language, t } from '#lib/i18n/index.ts';
+  import { SUPPORTED_LANGUAGES, language, t } from '#lib/i18n/index.ts';
   import { buildInfo, ensureBuildInfo } from '#lib/stores/build.ts';
   import { stats } from '#lib/stores/clipboard.ts';
   import { handleLockedError, lockState } from '#lib/stores/lock.ts';
@@ -35,10 +35,6 @@
   type BooleanKey = { [K in Key]: AppSettings[K] extends boolean ? K : never }[Key];
 
   const LOCK_DELAY_MINUTES = [0, 1, 5, 15, 60];
-  const LANGUAGES: [Language, string][] = [
-    ['uk', 'Українська'],
-    ['en', 'English']
-  ];
   const REPO_URL = 'https://github.com/mordamax/clipsa';
 
   // `page` only notifies runes; as a store, the `$:` statements below follow it.
@@ -50,6 +46,7 @@
     : 'general') as SettingsSection;
   $: sectionLabel = $t.sections[section];
 
+  $: languages = [['system', $t.settings.language.system], ...SUPPORTED_LANGUAGES] as [Language, string][];
   $: themes = [
     ['system', $t.settings.appearance.themes.system],
     ['light', $t.settings.appearance.themes.light],
@@ -285,7 +282,7 @@
                 role="radiogroup"
                 aria-labelledby="language-label"
               >
-                {#each LANGUAGES as [value, label]}
+                {#each languages as [value, label]}
                   <button
                     type="button"
                     role="radio"
@@ -570,7 +567,7 @@
               <span>
                 {$t.settings.retention.currentlyStoredBefore}
                 <span class="font-medium text-fg">{formatNumber($stats.total_items, $language)}</span>
-                {$t.common.itemsCount($stats.total_items).replace(/^\S+\s*/, '')} ·
+                {$t.common.itemsNoun($stats.total_items)} ·
                 <span class="font-medium text-fg">{formatBytes($stats.total_size_bytes, $language)}</span>{$t.settings.retention.currentlyStoredAfter}
               </span>
             </div>

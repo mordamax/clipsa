@@ -681,6 +681,7 @@ mod tests {
         let (_dir, storage) = storage();
         let settings = AppSettings {
             max_items: 42,
+            language: crate::settings::Language::Uk,
             ..AppSettings::default()
         };
         storage.save_settings(&settings).unwrap();
@@ -693,6 +694,7 @@ mod tests {
             .unwrap();
         let loaded = storage.load_settings().unwrap();
         assert_eq!(loaded.max_items, 42);
+        assert_eq!(loaded.language, crate::settings::Language::Uk);
         assert_eq!(loaded.items_per_page, AppSettings::default().items_per_page);
     }
 
