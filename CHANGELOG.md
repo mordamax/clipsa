@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.7] - 2026-12-20
+
+### Added
+
+- Settings → About has a link to star Clipsa on GitHub. ([#62](https://github.com/mordamax/clipsa/pull/62))
+
+### Fixed
+
+- The quick picker now opens on All every time, instead of keeping the type filter (such as Images) from the last time it was open. ([#71](https://github.com/mordamax/clipsa/pull/71))
+
 ## [0.1.6] - 2026-11-22
 
 ### Fixed
