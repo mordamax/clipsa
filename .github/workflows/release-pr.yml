@@ -121,7 +121,7 @@ jobs:
 
           title="release: $VERSION"
           {
-            echo "Merging this PR releases Clipsa **$VERSION**: the tag \`v$VERSION\` is created automatically, which builds, signs and publishes the release, updates Homebrew and the website, and starts the Mac App Store build (it waits for approval)."
+            echo "Merging this PR releases Clipsa **$VERSION**: the tag \`v$VERSION\` is created automatically, which builds, signs and publishes the release, updates Homebrew and the website, and starts the Mac App Store build. That build waits for approval, and again before it is submitted to Apple for review."
             echo
             echo "This PR is rebuilt from the notes in \`.changes/\` on every push to master. To change a note, edit or add it in \`.changes/\` through a normal PR."
             echo
