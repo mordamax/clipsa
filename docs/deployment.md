@@ -45,7 +45,7 @@ Runs on every pull request to `master` and on pushes to `master` on Ubuntu, macO
 
 ## Releases
 
-Releases are prepared by **covector** from release notes that pull requests add to `.changes/` (see [`.changes/README.md`](../.changes/README.md)), and published by GitHub Actions. The maintainer's only step is merging the release PR, plus approving the Mac App Store build.
+Releases are prepared by **covector** from release notes that pull requests add to `.changes/` (see [`.changes/README.md`](../.changes/README.md)), and published by GitHub Actions. The maintainer's only step is merging the release PR, plus approving the Mac App Store build and its submission for review.
 
 ```mermaid
 flowchart LR
@@ -54,6 +54,7 @@ flowchart LR
   C --> D["Release workflow:<br/>build, sign, notarize, publish"]
   D --> E["Homebrew cask,<br/>website deploy"]
   D --> F["Mac App Store workflow:<br/>waits for approval, uploads to TestFlight"]
+  F -->|maintainer approves| G["Submitted for review:<br/>Apple releases it once approved"]
 ```
 
 The version has one source: `version` in `src-tauri/Cargo.toml` (`tauri.conf.json` and `package.json` have none, so Tauri uses Cargo's). Workflows read it with `scripts/app-version.sh`.
@@ -204,8 +205,9 @@ This checks that the app and its webviews start, data is written to the containe
 2. **App record.** In [App Store Connect](https://appstoreconnect.apple.com/apps), create a macOS app with that bundle ID.
 3. **Certificates.** Create an **Apple Distribution** certificate and a **Mac Installer Distribution** certificate. Export each with its private key from Keychain Access as a `.p12`.
 4. **Provisioning profile.** In Profiles, create a **Mac App Store Connect** profile (Distribution → Mac App Store Connect) for the App ID and the Apple Distribution certificate, then download the `.provisionprofile`.
-5. **API key.** In App Store Connect → Users and Access → Integrations → App Store Connect API, create a team key with the **Developer** role, which is enough to upload builds (App Manager would also allow changing prices and submitting versions). Note the Key ID and Issuer ID, and download `AuthKey_<KEYID>.p8`. It can be downloaded only once.
-6. Add the secrets below.
+5. **API key.** In App Store Connect → Users and Access → Integrations → App Store Connect API, create a team key with the **Developer** role, which is enough to upload builds. Note the Key ID and Issuer ID, and download `AuthKey_<KEYID>.p8`. It can be downloaded only once.
+6. **Submission key.** The same way, create a second team key with the **App Manager** role, the lowest one that can submit versions. It can also change prices and store texts, and team keys always cover every app of the team, so it is kept apart from the upload key.
+7. Create the environments and add the secrets below.
 
 ### Secrets
 
@@ -225,12 +227,20 @@ These live in the GitHub environment **`appstore`**, which accepts only runs fro
 | `APPSTORE_API_ISSUER_ID` | API Issuer ID. Required only when uploading. |
 | `APPSTORE_API_PRIVATE_KEY` | Contents of `AuthKey_<KEYID>.p8`. Required only when uploading. |
 
+The submission key lives in its own environment, **`appstore-submit`**, which accepts only runs from version tags and also **requires approval**. The build job runs the build scripts of every npm and Cargo dependency and can't read this environment; the submit job installs nothing. Create the environment before the first run: GitHub creates a missing one without any protection.
+
+| Secret | Value |
+|---|---|
+| `APPSTORE_SUBMIT_KEY_ID` | Key ID of the App Manager key |
+| `APPSTORE_SUBMIT_ISSUER_ID` | Issuer ID (the same for all team keys) |
+| `APPSTORE_SUBMIT_PRIVATE_KEY` | Contents of that key's `AuthKey_<KEYID>.p8` |
+
 ### Running the workflow
 
-The release workflow starts it for every published version tag, so each release gets an App Store build of exactly that tag; a tag that doesn't match the app version fails before anything is built. It can also be run by hand from `master` (test builds for TestFlight): Actions → **Mac App Store** → Run workflow. Either way the run waits for approval. It takes these inputs:
+The release workflow starts it for every published version tag, so each release gets an App Store build of exactly that tag; a tag that doesn't match the app version fails before anything is built. It can also be run by hand from `master` (test builds for TestFlight): Actions → **Mac App Store** → Run workflow. Either way the run waits for approval. Only builds of a version tag are submitted for review. It takes these inputs:
 
 - `build_number`: `CFBundleVersion`. It must be unique for each version in App Store Connect. The default is the workflow run number.
-- `upload`: when off, the workflow builds and signs but only attaches `Clipsa.pkg` to the run.
+- `upload`: when off, the workflow builds and signs but only attaches `Clipsa.pkg` to the run, and submits nothing.
 
 Steps:
 
@@ -241,7 +251,21 @@ Steps:
 5. Run `xcrun productbuild --sign "$APPLE_INSTALLER_IDENTITY" --component Clipsa.app /Applications Clipsa.pkg`.
 6. Run `xcrun altool --upload-app --type macos --apiKey … --apiIssuer …`. The key is written to `~/.appstoreconnect/private_keys/AuthKey_<id>.p8` and removed afterwards.
 
-After processing, the build appears under TestFlight in App Store Connect. The marketing version (`CFBundleShortVersionString`) is the app version from `src-tauri/Cargo.toml`. Submitting a version for review and releasing it happen in App Store Connect; the upload key's **Developer** role can't do either (that needs Account Holder, Admin or App Manager).
+After processing, the build appears under TestFlight in App Store Connect. The marketing version (`CFBundleShortVersionString`) is the app version from `src-tauri/Cargo.toml`.
+
+### Submitting for review
+
+For a version tag, the **Submit for review** job follows the upload. It waits for a second approval; the run page shows the "What's New" text it will publish. To keep a version out of the App Store, reject the job. Once approved, `scripts/submit-appstore.mjs`:
+
+1. Stops if this version is already submitted or released, or if another submission is still open: Apple reviews one at a time.
+2. Waits until Apple has processed the uploaded build.
+3. Creates the version in App Store Connect with that build and "Automatically release this version". If a version is still open there, for example one that Apple rejected, it is renamed to this version instead.
+4. Sets "What's New" in every language of the store page to the version's `CHANGELOG.md` section as plain text. Notes that start with `Windows:` or `Linux:` are left out. Apple copies the description and screenshots from the previous version.
+5. Submits the version for review. Apple releases it as soon as it is approved.
+
+If the job fails, fix what the error names and choose **Re-run failed jobs**: it continues with the build that is already uploaded. Submitting that build by hand in App Store Connect works too.
+
+If Apple rejects a version, answer or cancel the submission in App Store Connect → App Review. A fix that needs new code ships as the next patch version; cancel the rejected submission first, or the job stops at step 1.
 
 ### Export compliance
 
