@@ -90,9 +90,14 @@ jobs:
             found { print }
           ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           # Shown in the PR because the text is final once the version is tagged.
-          # Without it, the release still works on every other platform.
-          node scripts/submit-appstore.mjs --whats-new > "$RUNNER_TEMP/whats-new.txt" \
-            || echo "Not available. The error is in the Release PR workflow run." > "$RUNNER_TEMP/whats-new.txt"
+          # An error doesn't stop the release PR: the other platforms don't need it.
+          if ! node scripts/submit-appstore.mjs --whats-new > "$RUNNER_TEMP/whats-new.txt" 2> "$RUNNER_TEMP/whats-new.err"; then
+            cat "$RUNNER_TEMP/whats-new.err"
+            {
+              echo "Not available. The App Store build of this version fails with the same error:"
+              sed 's/^::error:://' "$RUNNER_TEMP/whats-new.err"
+            } > "$RUNNER_TEMP/whats-new.txt"
+          fi
           git status --short
 
       - name: Get a token for this repository
