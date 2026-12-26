@@ -36,7 +36,7 @@ export function blocks(lines) {
       if (!open?.items) out.push((open = { items: [] }));
       open.items.push(line.slice(2));
     } else if (open?.items && /^\s/.test(line)) {
-      open.items.push(`${open.items.pop()} ${line.trim()}`);
+      open.items[open.items.length - 1] += ` ${line.trim()}`;
     } else if (open?.paragraph) {
       open.paragraph += ` ${line.trim()}`;
     } else {
