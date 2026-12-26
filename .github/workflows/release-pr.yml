@@ -94,8 +94,8 @@ jobs:
           if ! node scripts/submit-appstore.mjs --whats-new > "$RUNNER_TEMP/whats-new.txt" 2> "$RUNNER_TEMP/whats-new.err"; then
             cat "$RUNNER_TEMP/whats-new.err"
             {
-              echo "Not available. The App Store build of this version fails with the same error:"
-              sed 's/^::error:://' "$RUNNER_TEMP/whats-new.err"
+              echo "Not available because of the error below. If it is temporary, re-run the Release PR workflow. Otherwise the App Store build fails with it too."
+              sed -e 's/^::error:://' -e 's/%0A/\n/g' -e 's/%25/%/g' "$RUNNER_TEMP/whats-new.err"
             } > "$RUNNER_TEMP/whats-new.txt"
           fi
           git status --short
