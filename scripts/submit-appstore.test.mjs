@@ -30,6 +30,7 @@ function fakeAppStore({ versions = [LIVE], submissions = [], builds = ['VALID'],
       case 'GET /v1/apps':
         return [{ id: 'other', attributes: { bundleId: 'com.clipsa.app.other' } }, { id: 'app', attributes: { bundleId: 'com.clipsa.app' } }];
       case 'GET /v1/apps/:id/appStoreVersions':
+        assert.equal(id, 'app');
         return store.versions.map(resource);
       case 'GET /v1/builds': {
         assert.equal(query.get('filter[version]'), '7');
@@ -84,7 +85,12 @@ function fakeAppStore({ versions = [LIVE], submissions = [], builds = ['VALID'],
 beforeEach(() => {
   mock.restoreAll();
   mock.method(console, 'log', () => {});
-  mock.method(globalThis, 'setTimeout', (callback) => queueMicrotask(callback));
+  let now = Date.now();
+  mock.method(Date, 'now', () => now);
+  mock.method(globalThis, 'setTimeout', (callback, ms) => {
+    now += ms;
+    queueMicrotask(callback);
+  });
 });
 
 const SUBMITTED = {
@@ -116,10 +122,7 @@ test("What's New is the changelog section as plain text", () => {
 test("What's New leaves out notes about other editions", () => {
   const others = ['Windows', 'Linux', 'Windows and Linux', 'Direct download'].map((prefix) => `- ${prefix}: other.`).join('\n');
   assert.equal(whatsNew(changelog(['0.1.7', `### Added\n\n${others}\n\n### Fixed\n\n- macOS: ours.`]), '0.1.7', '0.1.6'), 'Fixed\n- macOS: ours.');
-  assert.equal(
-    whatsNew(changelog(['0.1.7', `### Added\n\n${others}`]), '0.1.7', '0.1.6'),
-    'This version has no changes for the Mac App Store edition.'
-  );
+  assert.equal(whatsNew(changelog(['0.1.7', `### Added\n\n${others}`]), '0.1.7', '0.1.6'), 'All changes are listed on clipsa.dev/changelog.');
 });
 
 test("What's New includes versions that never reached the App Store", () => {
@@ -165,7 +168,8 @@ for (const [name, state, message] of [
   ['a newer version is in App Store Connect', { versions: [LIVE, { id: 'newer', versionString: '0.1.10', appVersionState: 'REJECTED' }] }, /already has 0\.1\.10/],
   ['another submission is in review', { submissions: [{ id: 'open', state: 'IN_REVIEW', items: ['other'] }] }, /Another submission is open \(IN_REVIEW\)/],
   ['a rejection is unresolved', { submissions: [{ id: 'open', state: 'UNRESOLVED_ISSUES', items: ['other'] }] }, /choose Resolve and remove the rejected version/],
-  ['Apple marked the build as invalid', { builds: ['INVALID'] }, /Apple marked build 7 as INVALID/]
+  ['Apple marked the build as invalid', { builds: ['INVALID'] }, /Apple marked build 7 as INVALID/],
+  ['Apple does not process the build', { builds: ['PROCESSING'] }, /No processed build 7 in App Store Connect after 60 minutes/]
 ]) {
   test(`nothing changes in App Store Connect when ${name}`, async () => {
     const store = fakeAppStore(state);

@@ -45,7 +45,7 @@ export function whatsNew(changelog, version, liveVersion) {
 
   for (let end = live === -1 ? first + 1 : live; ; end--) {
     const text = formatNotes(all.slice(first, end));
-    if (text.length <= WHATS_NEW_LIMIT) return text || 'This version has no changes for the Mac App Store edition.';
+    if (text.length <= WHATS_NEW_LIMIT) return text || 'All changes are listed on clipsa.dev/changelog.';
     if (end === first + 1) {
       throw new Error(`The "What's New" text of ${version} has ${text.length} characters, and the App Store allows ${WHATS_NEW_LIMIT}`);
     }
