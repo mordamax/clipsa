@@ -61,8 +61,7 @@ jobs:
             exit 1
           fi
 
-      # What the submit job will publish, shown on the run page before the
-      # maintainer approves it. Fails before building if the section is missing.
+      # On the run page, for whoever approves the submit job.
       - name: Show the What's New text
         if: inputs.upload && github.ref_type == 'tag'
         shell: bash
@@ -252,9 +251,7 @@ jobs:
             security delete-keychain "$SIGNING_KEYCHAIN" || true
           fi
 
-  # Installs nothing: the script uses only Node, so no dependency runs next to
-  # the App Manager key. If it fails, "Re-run failed jobs" continues with the
-  # build that is already uploaded.
+  # Install no dependencies here: their code could read the App Manager key.
   submit:
     name: Submit for review
     needs: appstore

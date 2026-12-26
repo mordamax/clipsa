@@ -63,7 +63,7 @@ The version has one source: `version` in `src-tauri/Cargo.toml` (`tauri.conf.jso
 
 Runs on every push to `master`, in environment **`release-pr`** (`master` only), with a one-hour token of the clipsa-release-bot GitHub App. GitHub doesn't start workflows for pull requests or tags created with `GITHUB_TOKEN`, so the App's token is what lets CI check the release PR and the tag start the release.
 
-1. **release-pr**: if `.changes/` holds notes, it checks them (`scripts/check-changes.mjs`), runs `covector version` and force-pushes the result to the branch `release/next`, then opens or updates the PR **"release: X.Y.Z"** with the release notes as its description. `covector version` raises the version in `Cargo.toml` by the largest bump among the notes, adds a `## [X.Y.Z]` section to `CHANGELOG.md` with the notes grouped by section, deletes the note files and runs `scripts/finish-release.mjs`, which dates the section, rewrites each entry as `- Note ([#PR](link))`, runs `cargo update -p clipsa` and regenerates the site pages. The PR is rebuilt on every push to `master`, so it always contains everything merged so far, dated the day it was last rebuilt.
+1. **release-pr**: if `.changes/` holds notes, it checks them (`scripts/check-changes.mjs`), runs `covector version` and force-pushes the result to the branch `release/next`, then opens or updates the PR **"release: X.Y.Z"** with the release notes and the App Store's "What's New" text as its description. `covector version` raises the version in `Cargo.toml` by the largest bump among the notes, adds a `## [X.Y.Z]` section to `CHANGELOG.md` with the notes grouped by section, deletes the note files and runs `scripts/finish-release.mjs`, which dates the section, rewrites each entry as `- Note ([#PR](link))`, runs `cargo update -p clipsa` and regenerates the site pages. The PR is rebuilt on every push to `master`, so it always contains everything merged so far, dated the day it was last rebuilt.
 2. **tag**: if `master`'s version has no tag yet and `CHANGELOG.md` has its dated section, which only happens when a release PR was merged, it creates the tag `vX.Y.Z` on that commit. The tag starts the release workflow.
 
 To release: review and merge the release PR. To change a note before that, edit it in `.changes/` through a normal PR; the release PR is rebuilt.
@@ -255,17 +255,19 @@ After processing, the build appears under TestFlight in App Store Connect. The m
 
 ### Submitting for review
 
-For a version tag, the **Submit for review** job follows the upload. It waits for a second approval; the run page shows the "What's New" text it will publish. To keep a version out of the App Store, reject the job. Once approved, `scripts/submit-appstore.mjs`:
+For a version tag, the **Submit for review** job follows the upload. It waits for a second approval; the run page shows the "What's New" text it will publish. To leave a version out of the App Store, reject the job. Once approved, `scripts/submit-appstore.mjs`:
 
-1. Stops if this version is already submitted or released, or if another submission is still open: Apple reviews one at a time.
-2. Waits until Apple has processed the uploaded build.
+1. Waits until Apple has processed the uploaded build.
+2. Stops if App Store Connect already has this version submitted or released, or a newer one, or if another submission is open: Apple reviews one at a time.
 3. Creates the version in App Store Connect with that build and "Automatically release this version". If a version is still open there, for example one that Apple rejected, it is renamed to this version instead.
-4. Sets "What's New" in every language of the store page to the version's `CHANGELOG.md` section as plain text. Notes that start with `Windows:` or `Linux:` are left out. Apple copies the description and screenshots from the previous version.
+4. Sets "What's New" in every language of the store page. Apple copies the description and screenshots from the previous version.
 5. Submits the version for review. Apple releases it as soon as it is approved.
 
-If the job fails, fix what the error names and choose **Re-run failed jobs**: it continues with the build that is already uploaded. Submitting that build by hand in App Store Connect works too.
+"What's New" has the `CHANGELOG.md` notes of every version since the one in the App Store, as plain text and without the notes about other editions (see [`.changes/README.md`](../.changes/README.md)). The release PR shows it too, and that is the place to change it: after the tag exists, the only way to publish another text is to reject the job and submit the build by hand.
 
-If Apple rejects a version, answer or cancel the submission in App Store Connect → App Review. A fix that needs new code ships as the next patch version; cancel the rejected submission first, or the job stops at step 1.
+If the job fails, correct what the error describes and choose **Re-run failed jobs**: it continues with the build that is already uploaded. Submitting that build by hand in App Store Connect works too.
+
+If Apple rejects a version, App Store Connect → App Review → **Resolve** offers two ways on: edit and resubmit it there, or remove it from the submission. A fix that needs new code ships as the next patch version; remove the rejected version first, or the job stops at step 2.
 
 ### Export compliance
 

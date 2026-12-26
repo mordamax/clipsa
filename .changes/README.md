@@ -16,12 +16,8 @@ The quick picker opens with an empty search box every time, instead of keeping y
   or `minor`.
 - **After the colon:** the changelog section: `added`, `changed`, `fixed`,
   `removed` or `security`.
-- **The note** is published as is in the changelog on
-  [clipsa.dev/changelog](https://clipsa.dev/changelog), the GitHub release and
-  Clipsa's update window. Write it for people who use Clipsa: what they will
-  notice, and anything they need to do. Leave implementation details for the
-  pull request description. Keep it to one paragraph; `**bold**`, `` `code` ``
-  and links work.
+- **The note** is published as is in the changelog on [clipsa.dev/changelog](https://clipsa.dev/changelog), the GitHub release and Clipsa's update window, and as plain text in "What's New" in the Mac App Store. Write it for people who use Clipsa: what they will notice, and anything they need to do. Leave implementation details for the pull request description. Keep it to one paragraph; `**bold**`, `` `code` `` and links work.
+- **A note that isn't about the Mac App Store edition** starts with `Windows:`, `Linux:`, `Windows and Linux:` or `Direct download:` (the updater, the installers, Homebrew, pasting into other apps). "What's New" in the App Store leaves these notes out.
 
 Pull requests that users don't notice (documentation, CI, tests, refactoring)
 add no note.

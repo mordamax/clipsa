@@ -89,6 +89,8 @@ jobs:
             found && /^## \[/ { exit }
             found { print }
           ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          # Shown in the PR because the text is final once the version is tagged.
+          node scripts/submit-appstore.mjs --whats-new > "$RUNNER_TEMP/whats-new.txt"
           git status --short
 
       - name: Get a token for this repository
@@ -128,6 +130,12 @@ jobs:
             echo "## Release notes"
             echo
             cat "$RUNNER_TEMP/notes.md"
+            echo
+            echo "## What's New in the App Store"
+            echo
+            echo '```text'
+            cat "$RUNNER_TEMP/whats-new.txt"
+            echo '```'
           } > "$RUNNER_TEMP/body.md"
           number="$(gh pr list -R "$GITHUB_REPOSITORY" --head release/next --state open --json number --jq '.[0].number // empty')"
           if [ -n "$number" ]; then
