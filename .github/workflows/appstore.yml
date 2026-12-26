@@ -4,15 +4,11 @@ name: Mac App Store
 # src-tauri/tauri.appstore.conf.json), signs it with the Apple Distribution
 # certificate, wraps it in a signed installer package and uploads it to App
 # Store Connect, where it shows up in TestFlight after processing. For a version
-# tag, a second job then submits the build for review, and Apple releases it as
-# soon as it is approved.
+# tag, a second job then submits it for review.
 # The release workflow starts it for every published version tag; it can also
 # be run by hand from master (test builds, never submitted). Each job waits for
-# the maintainer's approval: the build's secrets live in the `appstore`
-# environment, which accepts only master and version tags. The key that can
-# submit lives in `appstore-submit`, which accepts only version tags, so the
-# build job, which runs the dependencies' build scripts, can't reach it.
-# Setup: docs/deployment.md → "Mac App Store". Release builds use no caches.
+# the maintainer's approval. Setup: docs/deployment.md → "Mac App Store".
+# Release builds use no caches.
 
 on:
   workflow_dispatch:
