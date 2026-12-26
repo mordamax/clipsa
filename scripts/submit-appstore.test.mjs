@@ -5,6 +5,7 @@ import { submit, whatsNew } from './submit-appstore.mjs';
 
 const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
 const ENV = {
+  WHATS_NEW: 'Notes',
   APPSTORE_SUBMIT_KEY_ID: 'KEY',
   APPSTORE_SUBMIT_ISSUER_ID: 'ISSUER',
   APPSTORE_SUBMIT_PRIVATE_KEY: privateKey.export({ type: 'pkcs8', format: 'pem' })
@@ -133,13 +134,13 @@ test("What's New over Apple's limit is an error", () => {
 
 test('an update is created, described in every language and submitted once Apple has processed the build', async () => {
   const store = fakeAppStore({ builds: [null, 'PROCESSING', 'VALID'] });
-  await submit('0.1.7', '7', 'Notes', ENV);
+  await submit('0.1.7', '7', ENV);
   assert.deepEqual(store, SUBMITTED);
 });
 
 test('a version Apple rejected becomes the new version', async () => {
   const store = fakeAppStore({ versions: [LIVE, { id: 'rejected', versionString: '0.1.65', appVersionState: 'REJECTED' }] });
-  await submit('0.1.70', '7', 'Notes', ENV);
+  await submit('0.1.70', '7', ENV);
   assert.deepEqual(store.versions, [
     LIVE,
     { id: 'rejected', versionString: '0.1.70', appVersionState: 'READY_FOR_REVIEW', releaseType: 'AFTER_APPROVAL', build: 'build-7' }
@@ -152,7 +153,7 @@ test('a second run finishes a submission that was only prepared', async () => {
     versions: [LIVE, { ...SUBMITTED.versions[1] }],
     submissions: [{ id: 'submission', state: 'READY_FOR_REVIEW', items: ['new'] }]
   });
-  await submit('0.1.7', '7', 'Notes', ENV);
+  await submit('0.1.7', '7', ENV);
   assert.deepEqual(store, SUBMITTED);
 });
 
@@ -166,20 +167,20 @@ for (const [name, state, message] of [
   test(`nothing changes in App Store Connect when ${name}`, async () => {
     const store = fakeAppStore(state);
     const before = structuredClone(store);
-    await assert.rejects(submit('0.1.7', '7', 'Notes', ENV), message);
+    await assert.rejects(submit('0.1.7', '7', ENV), message);
     assert.deepEqual(store, before);
   });
 }
 
 test('a draft submission with other items is not submitted', async () => {
   const store = fakeAppStore({ submissions: [{ id: 'draft', state: 'READY_FOR_REVIEW', items: ['other'] }] });
-  await assert.rejects(submit('0.1.7', '7', 'Notes', ENV), /has other items/);
+  await assert.rejects(submit('0.1.7', '7', ENV), /has other items/);
   assert.deepEqual(store.submissions, [{ id: 'draft', state: 'READY_FOR_REVIEW', items: ['other'] }]);
 });
 
 test('a short outage at Apple does not stop the submission', async () => {
   const store = fakeAppStore({ outages: 4 });
-  await submit('0.1.7', '7', 'Notes', ENV);
+  await submit('0.1.7', '7', ENV);
   assert.deepEqual(store, SUBMITTED);
 });
 
@@ -195,14 +196,14 @@ test("an error has Apple's detailed reasons", async () => {
       ]
     }
   });
-  await assert.rejects(submit('0.1.7', '7', 'Notes', ENV), {
+  await assert.rejects(submit('0.1.7', '7', ENV), {
     message:
       'POST https://api.appstoreconnect.apple.com/v1/reviewSubmissionItems: HTTP 409\n' +
       "- This resource cannot be reviewed.\n- You must provide a value for 'copyright'."
   });
 });
 
-test('a missing or wrong secret is identified', async () => {
-  await assert.rejects(submit('0.1.7', '7', 'Notes', {}), /APPSTORE_SUBMIT_KEY_ID, APPSTORE_SUBMIT_ISSUER_ID, APPSTORE_SUBMIT_PRIVATE_KEY/);
-  await assert.rejects(submit('0.1.7', '7', 'Notes', { ...ENV, APPSTORE_SUBMIT_PRIVATE_KEY: 'KEY' }), /APPSTORE_SUBMIT_PRIVATE_KEY is not the content/);
+test('a missing or wrong input is identified', async () => {
+  await assert.rejects(submit('0.1.7', '7', {}), /WHATS_NEW, APPSTORE_SUBMIT_KEY_ID, APPSTORE_SUBMIT_ISSUER_ID, APPSTORE_SUBMIT_PRIVATE_KEY/);
+  await assert.rejects(submit('0.1.7', '7', { ...ENV, APPSTORE_SUBMIT_PRIVATE_KEY: 'KEY' }), /APPSTORE_SUBMIT_PRIVATE_KEY is not the content/);
 });

@@ -6,8 +6,9 @@
 //   node scripts/submit-appstore.mjs <build number>   submit that build of the
 //                                                     app's current version
 //
-// Submitting reads an App Manager API key from APPSTORE_SUBMIT_KEY_ID,
-// APPSTORE_SUBMIT_ISSUER_ID and APPSTORE_SUBMIT_PRIVATE_KEY.
+// Submitting reads that text from WHATS_NEW and an App Manager API key from
+// APPSTORE_SUBMIT_KEY_ID, APPSTORE_SUBMIT_ISSUER_ID and
+// APPSTORE_SUBMIT_PRIVATE_KEY.
 
 import { execFileSync } from 'node:child_process';
 import { createPrivateKey, sign } from 'node:crypto';
@@ -48,14 +49,14 @@ export function whatsNew(changelog, version, liveVersion) {
       .replace(/\*\*|`/g, '');
   const sections = new Map();
   for (const { lines } of all.slice(first, live === -1 ? first + 1 : live)) {
-    let title = '';
-    for (const { heading, items, paragraph } of blocks(lines)) {
+    let title;
+    for (const { heading, items = [] } of blocks(lines)) {
       if (heading) title = heading;
-      const notes = (items ?? (paragraph ? [paragraph] : [])).filter((note) => !OTHER_EDITIONS.test(note));
+      const notes = items.filter((note) => !OTHER_EDITIONS.test(note));
       if (notes.length) sections.set(title, [...(sections.get(title) ?? []), ...notes.map((note) => `- ${plain(note)}`)]);
     }
   }
-  const text = [...sections].map(([title, notes]) => [title, ...notes].join('\n').trim()).join('\n\n');
+  const text = [...sections].map(([title, notes]) => [title, ...notes].join('\n')).join('\n\n');
   if (text.length > WHATS_NEW_LIMIT) {
     throw new Error(`The "What's New" text of ${version} has ${text.length} characters, and the App Store allows ${WHATS_NEW_LIMIT}`);
   }
@@ -111,8 +112,6 @@ async function liveVersion() {
 }
 
 function appStoreConnect(env) {
-  const missing = ['APPSTORE_SUBMIT_KEY_ID', 'APPSTORE_SUBMIT_ISSUER_ID', 'APPSTORE_SUBMIT_PRIVATE_KEY'].filter((name) => !env[name]);
-  if (missing.length) throw new Error(`Missing secrets for the App Store submission: ${missing.join(', ')}`);
   let key;
   try {
     key = createPrivateKey(env.APPSTORE_SUBMIT_PRIVATE_KEY);
@@ -146,9 +145,13 @@ async function waitFor(what, minutes, check, advice = 'Re-run this job to contin
   }
 }
 
-/** Submits build `buildNumber` of `version` for review, with `notes` as its "What's New" text in every language. */
-export async function submit(version, buildNumber, notes, env) {
+/** Submits build `buildNumber` of `version` for review, with `env.WHATS_NEW` as its "What's New" text in every language. */
+export async function submit(version, buildNumber, env) {
+  const missing = ['WHATS_NEW', 'APPSTORE_SUBMIT_KEY_ID', 'APPSTORE_SUBMIT_ISSUER_ID', 'APPSTORE_SUBMIT_PRIVATE_KEY'].filter((name) => !env[name]);
+  if (missing.length) throw new Error(`Missing for the App Store submission: ${missing.join(', ')}`);
   const api = appStoreConnect(env);
+  const create = (type, fields) => api('POST', `/v1/${type}`, { type, ...fields });
+  const update = (type, id, fields) => api('PATCH', `/v1/${type}/${id}`, { type, id, ...fields });
   const link = (type, id) => ({ data: { type, id } });
 
   const apps = await api('GET', `/v1/apps?filter[bundleId]=${BUNDLE_ID}`);
@@ -202,14 +205,8 @@ export async function submit(version, buildNumber, notes, env) {
   const draft = versions.find(({ attributes }) => EDITABLE.includes(attributes.appVersionState));
   const attributes = { versionString: version, releaseType: 'AFTER_APPROVAL' };
   const { id } = draft
-    ? await api('PATCH', `/v1/appStoreVersions/${draft.id}`, {
-        type: 'appStoreVersions',
-        id: draft.id,
-        attributes,
-        relationships: { build: link('builds', build.id) }
-      })
-    : await api('POST', '/v1/appStoreVersions', {
-        type: 'appStoreVersions',
+    ? await update('appStoreVersions', draft.id, { attributes, relationships: { build: link('builds', build.id) } })
+    : await create('appStoreVersions', {
         attributes: { ...attributes, platform: 'MAC_OS' },
         relationships: { app: link('apps', app.id), build: link('builds', build.id) }
       });
@@ -219,27 +216,18 @@ export async function submit(version, buildNumber, notes, env) {
     return found.length > 0 && found;
   });
   for (const localization of localizations) {
-    await api('PATCH', `/v1/appStoreVersionLocalizations/${localization.id}`, {
-      type: 'appStoreVersionLocalizations',
-      id: localization.id,
-      attributes: { whatsNew: notes }
-    });
+    await update('appStoreVersionLocalizations', localization.id, { attributes: { whatsNew: env.WHATS_NEW } });
   }
 
   const submission =
     submissions[0] ??
-    (await api('POST', '/v1/reviewSubmissions', {
-      type: 'reviewSubmissions',
-      attributes: { platform: 'MAC_OS' },
-      relationships: { app: link('apps', app.id) }
-    }));
+    (await create('reviewSubmissions', { attributes: { platform: 'MAC_OS' }, relationships: { app: link('apps', app.id) } }));
   const items = await api('GET', `/v1/reviewSubmissions/${submission.id}/items?include=appStoreVersion`);
   if (items.some(({ relationships }) => relationships.appStoreVersion?.data?.id !== id)) {
     throw new Error('The draft submission in App Store Connect → App Review has other items. Submit or remove them there, then re-run this job.');
   }
   if (items.length === 0) {
-    await api('POST', '/v1/reviewSubmissionItems', {
-      type: 'reviewSubmissionItems',
+    await create('reviewSubmissionItems', {
       relationships: { reviewSubmission: link('reviewSubmissions', submission.id), appStoreVersion: link('appStoreVersions', id) }
     });
   }
@@ -247,11 +235,7 @@ export async function submit(version, buildNumber, notes, env) {
     const current = await api('GET', `/v1/appStoreVersions/${id}`);
     return current.attributes.appVersionState === 'READY_FOR_REVIEW';
   });
-  await api('PATCH', `/v1/reviewSubmissions/${submission.id}`, {
-    type: 'reviewSubmissions',
-    id: submission.id,
-    attributes: { submitted: true }
-  });
+  await update('reviewSubmissions', submission.id, { attributes: { submitted: true } });
 }
 
 if (realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -259,11 +243,11 @@ if (realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
     const [argument] = process.argv.slice(2);
     if (!argument) throw new Error('Usage: node scripts/submit-appstore.mjs --whats-new | <build number>');
     const version = execFileSync(join(ROOT, 'scripts/app-version.sh'), { encoding: 'utf8' }).trim();
-    const notes = whatsNew(readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8'), version, await liveVersion());
-    console.log(notes);
-    if (argument !== '--whats-new') {
-      await submit(version, argument, notes, process.env);
-      console.log(`\nSubmitted ${version} (build ${argument}) for review. Apple releases it as soon as it is approved.`);
+    if (argument === '--whats-new') {
+      console.log(whatsNew(readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8'), version, await liveVersion()));
+    } else {
+      await submit(version, argument, process.env);
+      console.log(`Submitted ${version} (build ${argument}) for review. Apple releases it as soon as it is approved.`);
     }
   } catch (error) {
     // %0A is a line break inside a GitHub annotation.

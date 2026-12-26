@@ -42,6 +42,8 @@ jobs:
     name: Build, sign and upload
     runs-on: macos-latest
     environment: appstore
+    outputs:
+      whats_new: ${{ steps.whats_new.outputs.text }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -61,13 +63,17 @@ jobs:
             exit 1
           fi
 
-      # On the run page, for whoever approves the submit job.
-      - name: Show the What's New text
+      # Shown on the run page for whoever approves the submit job, which
+      # publishes exactly this text.
+      - name: Write the What's New text
+        id: whats_new
         if: inputs.upload && github.ref_type == 'tag'
         shell: bash
         run: |
-          whats_new="$(node scripts/submit-appstore.mjs --whats-new)"
-          printf "### What's New in the App Store\n\n\`\`\`text\n%s\n\`\`\`\n" "$whats_new" >> "$GITHUB_STEP_SUMMARY"
+          text="$(node scripts/submit-appstore.mjs --whats-new)"
+          printf "### What's New in the App Store\n\n\`\`\`text\n%s\n\`\`\`\n" "$text" >> "$GITHUB_STEP_SUMMARY"
+          delimiter="EOF_$(openssl rand -hex 16)"
+          printf 'text<<%s\n%s\n%s\n' "$delimiter" "$text" "$delimiter" >> "$GITHUB_OUTPUT"
 
       - name: Check secrets
         shell: bash
@@ -266,6 +272,7 @@ jobs:
 
       - name: Submit the build for review
         env:
+          WHATS_NEW: ${{ needs.appstore.outputs.whats_new }}
           APPSTORE_SUBMIT_KEY_ID: ${{ secrets.APPSTORE_SUBMIT_KEY_ID }}
           APPSTORE_SUBMIT_ISSUER_ID: ${{ secrets.APPSTORE_SUBMIT_ISSUER_ID }}
           APPSTORE_SUBMIT_PRIVATE_KEY: ${{ secrets.APPSTORE_SUBMIT_PRIVATE_KEY }}
