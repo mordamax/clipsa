@@ -34,21 +34,32 @@ const EDITABLE = [
 
 /**
  * The "What's New" text of `version`: the changelog of every version after
- * `liveVersion`, the one in the App Store today, as plain text.
+ * `liveVersion`, the one in the App Store today, as plain text. The oldest
+ * versions are left out if the text would be too long.
  */
 export function whatsNew(changelog, version, liveVersion) {
   const all = releases(changelog);
   const first = all.findIndex((release) => release.version === version);
   if (first === -1) throw new Error(`CHANGELOG.md has no dated section for ${version}`);
-  const live = all.findIndex((release, i) => i > first && release.version === liveVersion);
+  const live = all.findIndex((release, index) => index > first && release.version === liveVersion);
 
+  for (let end = live === -1 ? first + 1 : live; ; end--) {
+    const text = formatNotes(all.slice(first, end));
+    if (text.length <= WHATS_NEW_LIMIT) return text || 'This version has no changes for the Mac App Store edition.';
+    if (end === first + 1) {
+      throw new Error(`The "What's New" text of ${version} has ${text.length} characters, and the App Store allows ${WHATS_NEW_LIMIT}`);
+    }
+  }
+}
+
+function formatNotes(selected) {
   const plain = (note) =>
     note
       .replace(/ \(\[#\d+\]\([^)]*\)\)$/, '')
       .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
       .replace(/\*\*|`/g, '');
   const sections = new Map();
-  for (const { lines } of all.slice(first, live === -1 ? first + 1 : live)) {
+  for (const { lines } of selected) {
     let title;
     for (const { heading, items = [] } of blocks(lines)) {
       if (heading) title = heading;
@@ -56,11 +67,7 @@ export function whatsNew(changelog, version, liveVersion) {
       if (notes.length) sections.set(title, [...(sections.get(title) ?? []), ...notes.map((note) => `- ${plain(note)}`)]);
     }
   }
-  const text = [...sections].map(([title, notes]) => [title, ...notes].join('\n')).join('\n\n');
-  if (text.length > WHATS_NEW_LIMIT) {
-    throw new Error(`The "What's New" text of ${version} has ${text.length} characters, and the App Store allows ${WHATS_NEW_LIMIT}`);
-  }
-  return text || 'This version has no changes for the Mac App Store edition.';
+  return [...sections].map(([title, notes]) => [title, ...notes].join('\n')).join('\n\n');
 }
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -81,7 +88,8 @@ async function request(method, url, { headers, data } = {}) {
       const body = await response.text();
       if (response.ok) return body ? JSON.parse(body) : null;
       failure = `HTTP ${response.status}\n${reasons(body)}`;
-      permanent = response.status < 500 && response.status !== 429;
+      // itunes.apple.com answers 403 when it throttles.
+      permanent = response.status < 500 && ![403, 429].includes(response.status);
     } catch (error) {
       failure = error.cause?.message || error.cause?.code || error.message;
     }
@@ -106,12 +114,12 @@ function reasons(body) {
     .join('\n');
 }
 
-async function liveVersion() {
+async function fetchLiveVersion() {
   const { results } = await request('GET', `https://itunes.apple.com/lookup?bundleId=${BUNDLE_ID}&entity=macSoftware`);
   return results[0]?.version;
 }
 
-function appStoreConnect(env) {
+function createAppStoreConnectClient(env) {
   let key;
   try {
     key = createPrivateKey(env.APPSTORE_SUBMIT_PRIVATE_KEY);
@@ -149,7 +157,7 @@ async function waitFor(what, minutes, check, advice = 'Re-run this job to contin
 export async function submit(version, buildNumber, env) {
   const missing = ['WHATS_NEW', 'APPSTORE_SUBMIT_KEY_ID', 'APPSTORE_SUBMIT_ISSUER_ID', 'APPSTORE_SUBMIT_PRIVATE_KEY'].filter((name) => !env[name]);
   if (missing.length) throw new Error(`Missing for the App Store submission: ${missing.join(', ')}`);
-  const api = appStoreConnect(env);
+  const api = createAppStoreConnectClient(env);
   const create = (type, fields) => api('POST', `/v1/${type}`, { type, ...fields });
   const update = (type, id, fields) => api('PATCH', `/v1/${type}/${id}`, { type, id, ...fields });
   const link = (type, id) => ({ data: { type, id } });
@@ -197,8 +205,8 @@ export async function submit(version, buildNumber, env) {
   const active = states.find((state) => state !== 'READY_FOR_REVIEW');
   if (active) {
     throw new Error(
-      `Another submission is open (${active}), and Apple reviews one at a time. ` +
-        'Wait for its result or cancel it in App Store Connect → App Review, then re-run this job.'
+      `Another submission is open (${active}), and Apple reviews one at a time. Once it is released, run this workflow again ` +
+        `from the tag v${version}. If you cancel it in App Store Connect → App Review instead, re-run this job.`
     );
   }
 
@@ -244,7 +252,7 @@ if (realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
     if (!argument) throw new Error('Usage: node scripts/submit-appstore.mjs --whats-new | <build number>');
     const version = execFileSync(join(ROOT, 'scripts/app-version.sh'), { encoding: 'utf8' }).trim();
     if (argument === '--whats-new') {
-      console.log(whatsNew(readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8'), version, await liveVersion()));
+      console.log(whatsNew(readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8'), version, await fetchLiveVersion()));
     } else {
       await submit(version, argument, process.env);
       console.log(`Submitted ${version} (build ${argument}) for review. Apple releases it as soon as it is approved.`);

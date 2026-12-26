@@ -263,9 +263,9 @@ For a version tag, the **Submit for review** job follows the upload. It waits fo
 4. Sets "What's New" in every language of the store page. Apple copies the description and screenshots from the previous version.
 5. Submits the version for review. Apple releases it as soon as it is approved.
 
-"What's New" has the `CHANGELOG.md` notes of every version since the one in the App Store, as plain text and without the notes about other editions (see [`.changes/README.md`](../.changes/README.md)). The release PR shows it too, and that is the place to change it: after the tag exists, the only way to publish another text is to reject the job and submit the build by hand.
+"What's New" has the `CHANGELOG.md` notes of every version since the one in the App Store, as plain text and without the notes about other editions (see [`.changes/README.md`](../.changes/README.md)). If that exceeds the App Store's 4000 characters, the oldest versions are left out. The release PR shows the text too, and that is the place to change it: after the tag exists, the only way to publish another text is to reject the job and submit the build by hand.
 
-If the job fails, correct what the error describes and choose **Re-run failed jobs**: it continues with the build that is already uploaded. Submitting that build by hand in App Store Connect works too.
+If the job fails, correct what the error describes and choose **Re-run failed jobs**: it continues with the build that is already uploaded and the same "What's New" text. If the job stopped because the previous version was still in review, and that version is released now, run the workflow again from the tag instead, so that "What's New" doesn't repeat its notes. Submitting the uploaded build by hand in App Store Connect works too.
 
 If Apple rejects a version, App Store Connect → App Review → **Resolve** offers two ways on: edit and resubmit it there, or remove it from the submission. A fix that needs new code ships as the next patch version; remove the rejected version first, or the job stops at step 2.
 

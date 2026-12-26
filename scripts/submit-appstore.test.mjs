@@ -17,7 +17,7 @@ const changelog = (...sections) =>
 
 // App Store Connect with one app. Each entry of `builds` is one answer to "is
 // the build processed?"; the last one repeats.
-function fakeAppStore({ versions = [LIVE], submissions = [], builds = ['VALID'], outages = 0, itemError } = {}) {
+function fakeAppStore({ versions = [LIVE], submissions = [], builds = ['VALID'], outages = [], itemError } = {}) {
   const store = { versions: structuredClone(versions), submissions: structuredClone(submissions), whatsNew: {} };
   const resource = ({ id, ...attributes }) => ({ id, attributes });
   const answers = [...builds];
@@ -73,7 +73,7 @@ function fakeAppStore({ versions = [LIVE], submissions = [], builds = ['VALID'],
     const [header, claims, signature] = headers.Authorization.replace('Bearer ', '').split('.');
     const signed = Buffer.from(`${header}.${claims}`);
     assert.ok(verify('sha256', signed, { key: publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(signature, 'base64url')));
-    if (outages-- > 0) return new Response('Service Unavailable', { status: 503 });
+    if (outages.length) return new Response('Unavailable', { status: outages.shift() });
     const { pathname, searchParams } = new URL(url);
     if (itemError && pathname === '/v1/reviewSubmissionItems') return Response.json(itemError, { status: 409 });
     return Response.json({ data: answer(method, pathname, searchParams, body && JSON.parse(body).data) });
@@ -128,8 +128,11 @@ test("What's New includes versions that never reached the App Store", () => {
   assert.equal(whatsNew(text, '0.1.8', undefined), 'Fixed\n- Eight.');
 });
 
-test("What's New over Apple's limit is an error", () => {
-  assert.throws(() => whatsNew(changelog(['0.1.7', `### Added\n\n- ${'x'.repeat(4000)}`]), '0.1.7', '0.1.6'), /4008 characters, and the App Store allows 4000/);
+test("What's New stays within Apple's limit", () => {
+  const long = `### Added\n\n- ${'x'.repeat(3993)}`;
+  const text = changelog(['0.1.9', '### Fixed\n\n- Nine.'], ['0.1.8', '### Fixed\n\n- Eight.'], ['0.1.7', long], ['0.1.6', '### Fixed\n\n- Six.']);
+  assert.equal(whatsNew(text, '0.1.9', '0.1.6'), 'Fixed\n- Nine.\n- Eight.');
+  assert.throws(() => whatsNew(text, '0.1.7', '0.1.6'), /4001 characters, and the App Store allows 4000/);
 });
 
 test('an update is created, described in every language and submitted once Apple has processed the build', async () => {
@@ -179,7 +182,7 @@ test('a draft submission with other items is not submitted', async () => {
 });
 
 test('a short outage at Apple does not stop the submission', async () => {
-  const store = fakeAppStore({ outages: 4 });
+  const store = fakeAppStore({ outages: [503, 429, 403, 500] });
   await submit('0.1.7', '7', ENV);
   assert.deepEqual(store, SUBMITTED);
 });
