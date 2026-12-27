@@ -10,7 +10,7 @@ $ProgressPreference = 'SilentlyContinue'
 $username = "$env:CERTUM_USERNAME".Trim()
 $thumbprint = "$env:CERTUM_CERTIFICATE_SHA1" -replace '[^0-9A-F]'
 if (-not $username -or -not $env:CERTUM_OTP_URI -or $thumbprint.Length -ne 40) {
-    throw 'Windows signing needs the secrets CERTUM_USERNAME and CERTUM_OTP_URI and the variable CERTUM_CERTIFICATE_SHA1 (40 hex digits) in the release environment'
+    throw 'CERTUM_USERNAME, CERTUM_OTP_URI or CERTUM_CERTIFICATE_SHA1 (40 hex digits) is missing or invalid in the release environment'
 }
 
 $version = '9.4.5.95'
