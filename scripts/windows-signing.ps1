@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 $username = "$env:CERTUM_USERNAME".Trim()
-$thumbprint = ("$env:CERTUM_CERTIFICATE_SHA1" -replace '[^0-9A-Fa-f]').ToUpperInvariant()
+$thumbprint = "$env:CERTUM_CERTIFICATE_SHA1" -replace '[^0-9A-F]'
 if (-not $username -or -not $env:CERTUM_OTP_URI -or $thumbprint.Length -ne 40) {
     throw 'Windows signing needs the secrets CERTUM_USERNAME and CERTUM_OTP_URI and the variable CERTUM_CERTIFICATE_SHA1 (40 hex digits) in the release environment'
 }
@@ -25,8 +25,9 @@ if ($msiexec.ExitCode -notin 0, 3010) { throw "SimplySign Desktop installation f
 # The certificate and the PIN remain available for the whole session, without dialogs.
 $settings = 'HKCU:\Software\Certum\SimplySign'
 New-Item $settings -Force | Out-Null
-@{ Autostart = 0; RememberLastUserName = 0; UnregisterCertificatesOnDisconnect = 0; RememberPINinCSP = 1; ForgetPINinCSPonDisconnect = 1 }.GetEnumerator() |
-    ForEach-Object { Set-ItemProperty $settings -Name $_.Key -Value $_.Value -Type DWord }
+Set-ItemProperty $settings UnregisterCertificatesOnDisconnect 0 -Type DWord
+Set-ItemProperty $settings RememberPINinCSP 1 -Type DWord
+Set-ItemProperty $settings ForgetPINinCSPonDisconnect 1 -Type DWord
 
 $code = node "$PSScriptRoot/totp.mjs"
 if ($LASTEXITCODE -ne 0) { throw 'No one-time code for the SimplySign login' }
@@ -41,9 +42,7 @@ $process = Start-Process $simplySign -ArgumentList '/autologin', $username, $cod
 # The Cert: drive caches the store within a process; a new X509Store lists the
 # certificate as soon as SimplySign adds it.
 function Get-StoreCertificate {
-    $store = [Security.Cryptography.X509Certificates.X509Store]::new('My', 'CurrentUser')
-    $store.Open('ReadOnly')
-    try { $store.Certificates } finally { $store.Close() }
+    [Security.Cryptography.X509Certificates.X509Store]::new('My', 'CurrentUser', 'ReadOnly').Certificates
 }
 
 $deadline = (Get-Date).AddSeconds(90)

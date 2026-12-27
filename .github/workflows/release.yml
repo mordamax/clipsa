@@ -193,8 +193,8 @@ jobs:
           toolchain: stable
           targets: ${{ matrix.rust_targets }}
 
-      # Before the first step that runs dependency code, so that code isn't
-      # passed the login.
+      # Before any dependency code runs: it could tamper with this step and read
+      # the login.
       - name: Set up Windows signing
         id: windows-signing
         if: runner.os == 'Windows' && !inputs.unsigned_windows
@@ -271,22 +271,21 @@ jobs:
           ARTIFACT_PATHS: ${{ steps.tauri.outputs.artifactPaths }}
           THUMBPRINT: ${{ steps.windows-signing.outputs.thumbprint }}
         run: |
-          $thumbprint = $env:THUMBPRINT
-          $installers = @($env:ARTIFACT_PATHS | ConvertFrom-Json | Where-Object { $_ -match '(-setup\.exe|\.msi)$' })
-          if ($installers.Count -ne 2) { throw "Expected the setup .exe and the .msi among: $env:ARTIFACT_PATHS" }
+          $paths = @($env:ARTIFACT_PATHS | ConvertFrom-Json)
+          $msi = $paths -like '*.msi'
+          $setup = $paths -like '*-setup.exe'
+          if ($msi.Count -ne 1 -or $setup.Count -ne 1) { throw "Expected one setup .exe and one .msi among: $env:ARTIFACT_PATHS" }
           # The files the installers put on disk are checked too.
           $unpacked = Join-Path $env:RUNNER_TEMP 'unpacked'
-          $msi = $installers | Where-Object { $_ -like '*.msi' }
-          $setup = $installers | Where-Object { $_ -like '*-setup.exe' }
           Start-Process msiexec.exe -ArgumentList '/a', "`"$msi`"", '/qn', "TARGETDIR=`"$unpacked\msi`"" -Wait
           & 7z x $setup "-o$unpacked\nsis" -y | Out-Null
-          $files = $installers + @("$unpacked\msi\PFiles\Clipsa\clipsa.exe", "$unpacked\nsis\clipsa.exe", "$unpacked\nsis\uninstall.exe")
+          $files = $msi + $setup + @("$unpacked\msi\PFiles\Clipsa\clipsa.exe", "$unpacked\nsis\clipsa.exe", "$unpacked\nsis\uninstall.exe")
           foreach ($file in $files) {
             $signature = Get-AuthenticodeSignature $file
-            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $thumbprint) {
-              throw "$file isn't signed with $thumbprint (status $($signature.Status))"
+            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $env:THUMBPRINT) {
+              throw "$file isn't signed with $env:THUMBPRINT (status $($signature.Status))"
             }
-            Write-Host "$($file.Substring($file.LastIndexOf('\') + 1)): $($signature.SignerCertificate.Subject)"
+            Write-Host "$(Split-Path $file -Leaf): $($signature.SignerCertificate.Subject)"
           }
 
       # Tauri notarizes and staples the .app, then wraps it in a DMG that is only
