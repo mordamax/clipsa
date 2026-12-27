@@ -30,7 +30,7 @@ jobs:
       run: |
         $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Clipsa signing test' -CertStoreLocation Cert:\CurrentUser\My
         $file = Join-Path $env:RUNNER_TEMP 'test.cer'
-        Export-Certificate $cert -FilePath $file | Out-Null
+        Export-Certificate -Cert $cert -FilePath $file | Out-Null
         Import-Certificate $file -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
         "TEST_THUMBPRINT=$($cert.Thumbprint)" >> $env:GITHUB_ENV
     - name: Set up Windows signing
