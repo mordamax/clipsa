@@ -8,8 +8,10 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 $username = "$env:CERTUM_USERNAME".Trim()
-if (-not $username) { throw 'CERTUM_USERNAME is empty' }
-$thumbprint = ($env:CERTUM_CERTIFICATE_SHA1 -replace '[^0-9A-Fa-f]').ToUpperInvariant()
+$thumbprint = ("$env:CERTUM_CERTIFICATE_SHA1" -replace '[^0-9A-Fa-f]').ToUpperInvariant()
+if (-not $username -or -not $env:CERTUM_OTP_URI -or $thumbprint.Length -ne 40) {
+    throw 'Windows signing needs the secrets CERTUM_USERNAME and CERTUM_OTP_URI and the variable CERTUM_CERTIFICATE_SHA1 (40 hex digits) in the release environment'
+}
 
 $version = '9.4.5.95'
 $msi = Join-Path $env:RUNNER_TEMP 'SimplySignDesktop.msi'
@@ -38,17 +40,19 @@ $process = Start-Process $simplySign -ArgumentList '/autologin', $username, $cod
 
 # The Cert: drive caches the store within a process; a new X509Store lists the
 # certificate as soon as SimplySign adds it.
-function Test-StoreCertificate {
+function Get-StoreCertificate {
     $store = [Security.Cryptography.X509Certificates.X509Store]::new('My', 'CurrentUser')
     $store.Open('ReadOnly')
-    try { return [bool]($store.Certificates | Where-Object Thumbprint -eq $thumbprint) }
-    finally { $store.Close() }
+    try { $store.Certificates } finally { $store.Close() }
 }
 
 $deadline = (Get-Date).AddSeconds(90)
-while (-not (Test-StoreCertificate)) {
+while ($thumbprint -notin (Get-StoreCertificate).Thumbprint) {
     if ($process.HasExited) { throw 'SimplySign Desktop exited during login: wrong account name or one-time code' }
-    if ((Get-Date) -gt $deadline) { throw "Certificate $thumbprint didn't appear after logging in to SimplySign" }
+    if ((Get-Date) -gt $deadline) {
+        Get-StoreCertificate | ForEach-Object { Write-Host "$($_.Thumbprint) $($_.Subject)" }
+        throw "Certificate $thumbprint didn't appear within 90 seconds: SimplySign rejected the login, or CERTUM_CERTIFICATE_SHA1 isn't one of the certificates listed above"
+    }
     Start-Sleep -Seconds 3
 }
 
