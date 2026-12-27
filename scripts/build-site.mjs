@@ -30,7 +30,7 @@ const macSteps = (file) => [
 ];
 
 const windowsSteps = (file) => [
-  ['Run the installer', `Open <code>${file}</code> from your Downloads. Clipsa isn't code-signed for Windows yet, so SmartScreen may say it protected your PC: choose <strong>More info</strong>, then <strong>Run anyway</strong>.`],
+  ['Run the installer', `Open <code>${file}</code> from your Downloads. SmartScreen may say it protected your PC until enough people have installed a new release: choose <strong>More info</strong>, then <strong>Run anyway</strong>.`],
   ['Start Clipsa', 'Open Clipsa from the Start menu. It lives in the system tray (look under the ^ arrow) and keeps running when you close its window.'],
   ['Open the picker', OPEN_PICKER]
 ];

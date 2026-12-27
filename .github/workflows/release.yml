@@ -22,6 +22,11 @@ on:
       - 'v[0-9]+.[0-9]+.[0-9]+'
   # Re-run a release by hand: choose the version tag under "Use workflow from".
   workflow_dispatch:
+    inputs:
+      unsigned_windows:
+        description: Publish the Windows installers unsigned (only if Certum is unavailable)
+        type: boolean
+        default: false
 
 concurrency:
   group: release-${{ github.ref }}
@@ -188,6 +193,19 @@ jobs:
           toolchain: stable
           targets: ${{ matrix.rust_targets }}
 
+      # Before any dependency code runs: it could tamper with this step and read
+      # the login.
+      - name: Set up Windows signing
+        id: windows-signing
+        if: runner.os == 'Windows' && !inputs.unsigned_windows
+        timeout-minutes: 10
+        shell: pwsh
+        env:
+          CERTUM_USERNAME: ${{ secrets.CERTUM_USERNAME }}
+          CERTUM_OTP_URI: ${{ secrets.CERTUM_OTP_URI }}
+          CERTUM_CERTIFICATE_SHA1: ${{ vars.CERTUM_CERTIFICATE_SHA1 }}
+        run: scripts/windows-signing.ps1
+
       - name: Install JS dependencies
         run: pnpm install --frozen-lockfile
 
@@ -233,6 +251,8 @@ jobs:
       - name: Build and upload
         id: tauri
         uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
+        # On Windows, an expired SimplySign session could wait for a login window.
+        timeout-minutes: ${{ runner.os == 'Windows' && 45 || 360 }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -242,7 +262,31 @@ jobs:
           # The publish job writes latest.json once, after all builds; merging
           # it from parallel jobs can drop entries.
           uploadUpdaterJson: false
-          args: --config src-tauri/tauri.release.conf.json ${{ matrix.args }}
+          args: --config src-tauri/tauri.release.conf.json ${{ matrix.args }} ${{ steps.windows-signing.outputs.args }}
+
+      - name: Check the Windows signatures
+        if: steps.windows-signing.outcome == 'success'
+        shell: pwsh
+        env:
+          ARTIFACT_PATHS: ${{ steps.tauri.outputs.artifactPaths }}
+          THUMBPRINT: ${{ steps.windows-signing.outputs.thumbprint }}
+        run: |
+          $paths = @($env:ARTIFACT_PATHS | ConvertFrom-Json)
+          $msi = $paths -like '*.msi'
+          $setup = $paths -like '*-setup.exe'
+          if ($msi.Count -ne 1 -or $setup.Count -ne 1) { throw "Expected one setup .exe and one .msi among: $env:ARTIFACT_PATHS" }
+          # The files the installers put on disk are checked too.
+          $unpackDirectory = Join-Path $env:RUNNER_TEMP 'unpacked'
+          Start-Process msiexec.exe -ArgumentList '/a', "`"$msi`"", '/qn', "TARGETDIR=`"$unpackDirectory\msi`"" -Wait
+          & 7z x $setup "-o$unpackDirectory\nsis" -y | Out-Null
+          $files = $msi + $setup + @("$unpackDirectory\msi\PFiles\Clipsa\clipsa.exe", "$unpackDirectory\nsis\clipsa.exe", "$unpackDirectory\nsis\uninstall.exe")
+          foreach ($file in $files) {
+            $signature = Get-AuthenticodeSignature $file
+            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $env:THUMBPRINT) {
+              throw "$file isn't signed with $env:THUMBPRINT (status $($signature.Status))"
+            }
+            Write-Host "$(Split-Path $file -Leaf): $($signature.SignerCertificate.Subject)"
+          }
 
       # Tauri notarizes and staples the .app, then wraps it in a DMG that is only
       # signed. Notarize and staple the DMG too, so Gatekeeper accepts the
