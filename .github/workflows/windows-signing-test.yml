@@ -35,6 +35,7 @@ jobs:
         "TEST_THUMBPRINT=$($cert.Thumbprint)" >> $env:GITHUB_ENV
     - name: Set up Windows signing
       id: windows-signing
+      timeout-minutes: 10
       shell: pwsh
       env:
         CERTUM_USERNAME: signing-test@example.com
@@ -56,6 +57,7 @@ jobs:
     - name: Build and upload
       id: tauri
       uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb
+      timeout-minutes: ${{ runner.os == 'Windows' && 45 || 360 }}
       env:
         TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
       with:
@@ -67,23 +69,38 @@ jobs:
         ARTIFACT_PATHS: ${{ steps.tauri.outputs.artifactPaths }}
         THUMBPRINT: ${{ steps.windows-signing.outputs.thumbprint }}
       run: |
-        $thumbprint = $env:THUMBPRINT
-        $installers = @($env:ARTIFACT_PATHS | ConvertFrom-Json | Where-Object { $_ -match '(-setup\.exe|\.msi)$' })
-        if ($installers.Count -ne 2) { throw "Expected the setup .exe and the .msi among: $env:ARTIFACT_PATHS" }
+        $paths = @($env:ARTIFACT_PATHS | ConvertFrom-Json)
+        $msi = $paths -like '*.msi'
+        $setup = $paths -like '*-setup.exe'
+        if ($msi.Count -ne 1 -or $setup.Count -ne 1) { throw "Expected one setup .exe and one .msi among: $env:ARTIFACT_PATHS" }
         # The files the installers put on disk are checked too.
         $unpacked = Join-Path $env:RUNNER_TEMP 'unpacked'
-        $msi = $installers | Where-Object { $_ -like '*.msi' }
-        $setup = $installers | Where-Object { $_ -like '*-setup.exe' }
         Start-Process msiexec.exe -ArgumentList '/a', "`"$msi`"", '/qn', "TARGETDIR=`"$unpacked\msi`"" -Wait
         & 7z x $setup "-o$unpacked\nsis" -y | Out-Null
-        $files = $installers + @("$unpacked\msi\PFiles\Clipsa\clipsa.exe", "$unpacked\nsis\clipsa.exe", "$unpacked\nsis\uninstall.exe")
+        $files = $msi + $setup + @("$unpacked\msi\PFiles\Clipsa\clipsa.exe", "$unpacked\nsis\clipsa.exe", "$unpacked\nsis\uninstall.exe")
         foreach ($file in $files) {
           $signature = Get-AuthenticodeSignature $file
-          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $thumbprint) {
-            throw "$file isn't signed with $thumbprint (status $($signature.Status))"
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $env:THUMBPRINT) {
+            throw "$file isn't signed with $env:THUMBPRINT (status $($signature.Status))"
           }
-          Write-Host "$($file.Substring($file.LastIndexOf('\') + 1)): $($signature.SignerCertificate.Subject)"
+          Write-Host "$(Split-Path $file -Leaf): $($signature.SignerCertificate.Subject)"
         }
+    - name: The check rejects an unsigned and a foreign signature
+      shell: pwsh
+      env:
+        ARTIFACT_PATHS: ${{ steps.tauri.outputs.artifactPaths }}
+      run: |
+        $check = (Get-Content -Raw .github/workflows/release.yml) -replace '(?s).*- name: Check the Windows signatures.*?run: \|\r?\n', '' -replace '(?s)\r?\n\r?\n      #.*', '' -replace '(?m)^ {10}', ''
+        $env:THUMBPRINT = '00' * 20
+        $message = try { Invoke-Expression $check; 'no error' } catch { $_.Exception.Message }
+        Write-Host "foreign certificate: $message"
+        if ($message -notmatch "isn't signed with 0000") { throw 'expected a failure' }
+        $env:THUMBPRINT = '${{ steps.windows-signing.outputs.thumbprint }}'
+        $setup = @($env:ARTIFACT_PATHS | ConvertFrom-Json) -like '*-setup.exe'
+        $bytes = [IO.File]::ReadAllBytes("$setup"); $bytes[200000] = $bytes[200000] -bxor 1; [IO.File]::WriteAllBytes("$setup", $bytes)
+        $message = try { Invoke-Expression $check; 'no error' } catch { $_.Exception.Message }
+        Write-Host "changed file: $message"
+        if ($message -notmatch 'HashMismatch') { throw 'expected a failure' }
   rejected-login:
     runs-on: windows-latest
     steps:
@@ -110,3 +127,11 @@ jobs:
         $message = try { & scripts/windows-signing.ps1; 'no error' } catch { $_.Exception.Message }
         Write-Host "after $([int]((Get-Date) - $started).TotalSeconds) s: $message"
         if ($message -eq 'no error') { throw 'the login should have failed' }
+        $env:CERTUM_OTP_URI = ''
+        $message = try { & scripts/windows-signing.ps1; 'no error' } catch { $_.Exception.Message }
+        Write-Host "missing secret: $message"
+        if ($message -notmatch 'needs the secrets') { throw 'expected a failure' }
+        $env:CERTUM_OTP_URI = 'otpauth://totp/SimplySign:test?secret=GEZDGNBVGY3TQOJQ'
+        $message = try { & scripts/windows-signing.ps1; 'no error' } catch { $_.Exception.Message }
+        Write-Host "cut-off URI: $message"
+        if ($message -notmatch 'one-time code') { throw 'expected a failure' }
