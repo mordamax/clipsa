@@ -1654,6 +1654,12 @@ thead .ours {
   font-size: 0.85rem;
 }
 
+.platform .store-badge {
+  display: block;
+  width: fit-content;
+  margin-top: 20px;
+}
+
 .platform pre {
   font-size: 0.78rem;
 }
