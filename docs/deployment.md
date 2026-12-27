@@ -83,7 +83,7 @@ Triggered by the tag `vX.Y.Z`. It can also be re-run by hand (`workflow_dispatch
 
    On macOS, Tauri notarizes and staples the `.app` but only signs the DMG around it. The next step submits the DMG to Apple's notary service, staples the ticket and replaces the uploaded DMG, so `spctl -a -vvv -t install Clipsa_<version>_<arch>.dmg` reports `Notarized Developer ID`. The first notarizations for a new team can take an hour.
 
-   On Windows, once the Certum certificate is set up ([Windows signing](#windows-signing)), the job installs SimplySign Desktop and Tauri signs `clipsa.exe`, the NSIS uninstaller and both installers through `scripts/windows-sign.ps1` before it writes their updater signatures. A last step unpacks both installers and fails the build unless the installers and the `clipsa.exe` and `uninstall.exe` inside them carry a valid signature from that certificate.
+   On Windows, once the Certum certificate is set up ([Windows signing](#windows-signing)), `scripts/windows-signing.ps1` logs in to Certum before the dependencies are installed, and Tauri signs `clipsa.exe`, the NSIS uninstaller and both installers before it writes their updater signatures. A last step unpacks both installers and fails the build unless the installers and the `clipsa.exe` and `uninstall.exe` inside them carry a valid signature from that certificate.
 3. **publish**: runs only if every build succeeded. It attaches `SHA256SUMS` for the installers the website links to (`node scripts/build-site.mjs --assets`) and fails if any of them is missing, so a renamed bundle can't break a download page. It creates a signed build provenance attestation for those installers (`gh attestation verify <file> -R mordamax/clipsa`). It renders the Homebrew cask from `packaging/homebrew/clipsa.rb.in` with the DMG checksums from `SHA256SUMS` and attaches `clipsa.rb`. Then it generates `latest.json` once with `scripts/updater-manifest.sh` from the `.sig` files in the release: every platform is required, the `notes` field is the changelog section, and URLs are the regular `github.com/…/releases/download/<tag>/<file>` ones (not `api.github.com` asset URLs, which count against GitHub's anonymous limit of 60 requests per hour per IP). Then it makes the draft public (`gh release edit --draft=false --latest`). Releases are **immutable** once published (repository setting), which is why everything is attached before this point. From then on `https://github.com/mordamax/clipsa/releases/latest/download/latest.json` serves the new version to the in-app updater. Finally it starts the website deploy and the [Mac App Store workflow](#mac-app-store) for the tag, which waits for the maintainer's approval.
 4. **homebrew**: gets a one-hour token from the clipsa-release-bot GitHub App, limited to `mordamax/homebrew-tap` with `contents: write`, and pushes `clipsa.rb` there (`brew install --cask mordamax/tap/clipsa`).
 
@@ -132,7 +132,7 @@ macOS releases must be signed with a Developer ID and notarized; the workflow fa
 
 Once set up, the Windows binaries and installers are signed with a Certum "Open Source Code Signing in the Cloud" certificate, issued to "Open Source Developer, Maksym Hlukhovtsov". Until then they are published unsigned. Certum revokes this kind of certificate if it signs commercially distributed software, so a paid edition anywhere would need a standard code signing certificate instead. SmartScreen may still warn about new versions until the certificate builds reputation.
 
-The private key stays in Certum's cloud HSM. SimplySign Desktop logs in with the account name and a one-time code and then makes the certificate available to `signtool` on the runner. `scripts/windows-sign.ps1` generates the code from the enrolment URI, so the account name and that URI are all it needs: treat the URI like a password.
+The private key stays in Certum's cloud HSM. `scripts/windows-signing.ps1` installs SimplySign Desktop on the runner and logs in with the account name and a one-time code, which makes the certificate available to Tauri until the job ends. `scripts/totp.mjs` generates the code from the enrolment URI, so the account name and that URI are all a login needs: treat the URI like a password.
 
 One-time setup:
 
@@ -141,7 +141,7 @@ One-time setup:
 3. Download the certificate (`.cer`) from the Certum panel and take its thumbprint: `openssl x509 -inform der -in cert.cer -noout -fingerprint -sha1 | cut -d= -f2` (drop `-inform der` for a PEM file). That is the `CERTUM_CERTIFICATE_SHA1`.
 4. In the GitHub environment `release`, add the two secrets and the variable listed above.
 
-The certificate is valid for a year. After renewing it, update `CERTUM_CERTIFICATE_SHA1`.
+The certificate is valid for a year. After renewing it, update `CERTUM_CERTIFICATE_SHA1`. If signing fails and a release can't wait, delete `CERTUM_CERTIFICATE_SHA1` and start the **Release** workflow again from the version tag: the Windows installers are then published unsigned.
 
 ## Website (Cloudflare Pages)
 
