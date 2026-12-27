@@ -65,7 +65,7 @@
             View source
           </a>
         </div>
-        <p class="hero-meta">macOS · Windows · Linux · Free and open source · <a href="changelog">Version <!-- clipsa:version -->0.1.6<!-- /clipsa:version --></a></p>
+        <p class="hero-meta">macOS · Windows · Linux · Free and open source · <a href="changelog">Version <!-- clipsa:version -->0.1.7<!-- /clipsa:version --></a></p>
         <p class="hero-brew"><span>Homebrew</span> <code>brew install --cask mordamax/tap/clipsa</code></p>
       </div>
 
@@ -429,7 +429,7 @@
           <p class="eyebrow">Download</p>
           <h2 id="download-title">Get Clipsa for your system</h2>
           <p>Each system exposes different clipboard details. Here is exactly what works where.</p>
-          <p class="release-line">Latest release: <a href="changelog">Clipsa <!-- clipsa:version -->0.1.6<!-- /clipsa:version --></a> · <!-- clipsa:date --><time datetime="2026-11-22">22 November 2026</time><!-- /clipsa:date --></p>
+          <p class="release-line">Latest release: <a href="changelog">Clipsa <!-- clipsa:version -->0.1.7<!-- /clipsa:version --></a> · <!-- clipsa:date --><time datetime="2026-12-27">27 December 2026</time><!-- /clipsa:date --></p>
         </div>
         <ul class="platforms">
           <li class="card platform">
@@ -446,6 +446,8 @@
             <a class="btn btn-primary" href="download/macos">Download for Apple Silicon</a>
             <div class="platform-foot">
               <p class="platform-alt">Intel Mac? <a href="download/macos-intel">Download for Intel</a></p>
+              <a class="store-badge" href="https://apps.apple.com/app/id6837498259"><img src="assets/mac-app-store-badge.svg" width="172" height="44" alt="Download on the Mac App Store"></a>
+              <p class="platform-alt">Needs macOS 13 or newer. The App Store edition copies the item and you press <kbd>⌘</kbd> <kbd>V</kbd> yourself.</p>
               <p class="platform-alt">Or with Homebrew:</p>
               <pre><code>brew install --cask mordamax/tap/clipsa</code></pre>
             </div>
@@ -485,7 +487,7 @@
             </div>
           </li>
         </ul>
-        <p class="section-note">Every download comes straight from <a href="https://github.com/mordamax/clipsa/releases">GitHub Releases</a>, with a <code>SHA256SUMS</code> file to check it against; the page after the download shows how. Updates are optional: on the first-run screen you choose whether Clipsa may check GitHub Releases for updates. Updates are verified against a signing key built into the app before they are installed. Prefer to build it yourself? See the <a href="https://github.com/mordamax/clipsa#development">development instructions</a>.</p>
+        <p class="section-note">Every installer comes straight from <a href="https://github.com/mordamax/clipsa/releases">GitHub Releases</a>, with a <code>SHA256SUMS</code> file to check it against; the page after the download shows how. Updates to a direct download are optional: on the first-run screen you choose whether Clipsa may check GitHub Releases for them. They are verified against a signing key built into the app before they are installed. Prefer to build it yourself? See the <a href="https://github.com/mordamax/clipsa#development">development instructions</a>.</p>
       </div>
     </section>
 
@@ -509,9 +511,10 @@
             <a class="btn btn-primary" href="#download">Download Clipsa</a>
           </li>
           <li class="card price">
-            <h3>Mac App Store edition <span class="badge">Coming</span></h3>
+            <h3>Mac App Store edition</h3>
             <p class="price-amount">Free <span>the same app, from the App Store</span></p>
             <p>For people who prefer installing and updating through the App Store. It unlocks nothing extra. Because of App Store rules, that edition copies the item from the quick picker and you press <kbd>⌘</kbd> <kbd>V</kbd> yourself, while the download from this site pastes for you.</p>
+            <a class="btn btn-ghost" href="https://apps.apple.com/app/id6837498259">View on the Mac App Store</a>
           </li>
         </ul>
       </div>
@@ -528,7 +531,7 @@
           <details>
             <summary>Is Clipsa free?</summary>
             <div>
-              <p>Yes. The download from this site is free and open source under the <a href="https://github.com/mordamax/clipsa/blob/master/LICENSE">MIT license</a>, with every feature, no trial and no account. A Mac App Store edition is coming for people who prefer installing through the App Store; it has the same features, except that App Store rules don't let it paste into other apps for you.</p>
+              <p>Yes. The download from this site is free and open source under the <a href="https://github.com/mordamax/clipsa/blob/master/LICENSE">MIT license</a>, with every feature, no trial and no account. It is also free on the <a href="https://apps.apple.com/app/id6837498259">Mac App Store</a>, for people who prefer installing through the App Store; that edition has the same features, except that App Store rules don't let it paste into other apps for you.</p>
             </div>
           </details>
           <details>
@@ -564,6 +567,7 @@
             <summary>Where is my history stored?</summary>
             <div>
               <p>In <code>clipsa/clipboard.db</code> inside your data directory: <code>~/Library/Application Support</code> on macOS, <code>%APPDATA%</code> on Windows and <code>$XDG_DATA_HOME</code> (or <code>~/.local/share</code>) on Linux.</p>
+              <p>The Mac App Store edition has its own history, in <code>~/Library/Containers/com.clipsa.app/Data/Library/Application Support</code>. It doesn't import the history of the direct download.</p>
             </div>
           </details>
         </div>
@@ -581,7 +585,7 @@
               <svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
               Download Clipsa
             </a>
-            <a class="btn btn-ghost btn-lg" href="https://github.com/mordamax/clipsa">View source</a>
+            <a class="btn btn-ghost btn-lg" href="https://github.com/mordamax/clipsa">Star on GitHub</a>
           </div>
         </div>
       </div>

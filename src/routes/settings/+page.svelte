@@ -45,9 +45,10 @@
     ['light', 'Light'],
     ['dark', 'Dark']
   ];
+  const REPO_URL = 'https://github.com/mordamax/clipsa';
   const LINKS: [string, string, string][] = [
     ['Website', 'clipsa.dev', 'https://clipsa.dev'],
-    ['Source code', 'github.com/mordamax/clipsa', 'https://github.com/mordamax/clipsa'],
+    ['Source code', 'github.com/mordamax/clipsa', REPO_URL],
     ['Privacy policy', 'clipsa.dev/privacy', 'https://clipsa.dev/privacy']
   ];
   const SECTION_INFO: Record<SettingsSection, string> = {
@@ -740,6 +741,12 @@
                 </button>
               </div>
             {/each}
+            <div class="flex items-center gap-3 px-4 py-2.5">
+              <span class="min-w-0 flex-1 text-sm text-fg-2">If Clipsa is useful to you, a star on GitHub helps others find it.</span>
+              <button type="button" class="btn-ghost" aria-label="Star Clipsa on GitHub in your browser" on:click={() => openLink(REPO_URL)}>
+                Star on GitHub <Icon name="external" size={13} />
+              </button>
+            </div>
           </section>
 
           <h2 class="group-label mb-2 px-1">Reset</h2>

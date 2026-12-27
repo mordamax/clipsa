@@ -175,7 +175,7 @@ jobs:
           version: 9
 
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           # setup-node enables caching on its own when package.json names a
@@ -264,7 +264,7 @@ jobs:
 
       - name: Build and upload
         id: tauri
-        uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
+        uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -435,9 +435,8 @@ jobs:
         run: gh workflow run site.yml --ref master -R "$GITHUB_REPOSITORY"
 
       # The Mac App Store build of this exact tag. It waits for the maintainer's
-      # approval (environment `appstore`) before it can use any key, and only
-      # uploads to TestFlight: submitting and releasing happen in App Store
-      # Connect, which the workflow's key isn't allowed to do.
+      # approval before it can use any key, and again before it submits the
+      # build for review (environments `appstore` and `appstore-submit`).
       - name: Start the Mac App Store build
         run: gh workflow run appstore.yml --ref "v$(scripts/app-version.sh)" -f upload=true -R "$GITHUB_REPOSITORY"
 
@@ -466,7 +465,7 @@ jobs:
 
       - name: Get a token for mordamax/homebrew-tap
         id: tap-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.HOMEBREW_APP_CLIENT_ID }}
           private-key: ${{ secrets.HOMEBREW_APP_PRIVATE_KEY }}

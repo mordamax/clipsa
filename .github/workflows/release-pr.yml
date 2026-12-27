@@ -63,7 +63,7 @@ jobs:
 
       - name: Setup Node
         if: steps.notes.outputs.pending == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           # This job pushes what it builds; no caches.
@@ -89,12 +89,21 @@ jobs:
             found && /^## \[/ { exit }
             found { print }
           ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          # Shown in the PR because the text is final once the version is tagged.
+          # An error doesn't stop the release PR: the other platforms don't need it.
+          if ! node scripts/submit-appstore.mjs --whats-new > "$RUNNER_TEMP/whats-new.txt" 2> "$RUNNER_TEMP/whats-new.err"; then
+            cat "$RUNNER_TEMP/whats-new.err"
+            {
+              echo "Not available because of the error below. If it is temporary, re-run the Release PR workflow. Otherwise the App Store build fails with it too."
+              sed -e 's/^::error:://' -e 's/%0A/\n/g' -e 's/%25/%/g' "$RUNNER_TEMP/whats-new.err"
+            } > "$RUNNER_TEMP/whats-new.txt"
+          fi
           git status --short
 
       - name: Get a token for this repository
         if: steps.notes.outputs.pending == 'true'
         id: token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.HOMEBREW_APP_CLIENT_ID }}
           private-key: ${{ secrets.HOMEBREW_APP_PRIVATE_KEY }}
@@ -121,13 +130,19 @@ jobs:
 
           title="release: $VERSION"
           {
-            echo "Merging this PR releases Clipsa **$VERSION**: the tag \`v$VERSION\` is created automatically, which builds, signs and publishes the release, updates Homebrew and the website, and starts the Mac App Store build (it waits for approval)."
+            echo "Merging this PR releases Clipsa **$VERSION**: the tag \`v$VERSION\` is created automatically, which builds, signs and publishes the release, updates Homebrew and the website, and starts the Mac App Store build. That build waits for approval, and again before it is submitted to Apple for review."
             echo
             echo "This PR is rebuilt from the notes in \`.changes/\` on every push to master. To change a note, edit or add it in \`.changes/\` through a normal PR."
             echo
             echo "## Release notes"
             echo
             cat "$RUNNER_TEMP/notes.md"
+            echo
+            echo "## What's New in the App Store"
+            echo
+            echo '```text'
+            cat "$RUNNER_TEMP/whats-new.txt"
+            echo '```'
           } > "$RUNNER_TEMP/body.md"
           number="$(gh pr list -R "$GITHUB_REPOSITORY" --head release/next --state open --json number --jq '.[0].number // empty')"
           if [ -n "$number" ]; then
@@ -166,7 +181,7 @@ jobs:
       - name: Get a token for this repository
         if: steps.check.outputs.tag == 'true'
         id: token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.HOMEBREW_APP_CLIENT_ID }}
           private-key: ${{ secrets.HOMEBREW_APP_PRIVATE_KEY }}
