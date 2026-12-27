@@ -16,10 +16,7 @@
 - Fuzzing of clipboard payloads, stored items, settings and key loading on pull requests that change `src-tauri/`, and weekly
 - Pinned items and snippets (exempt from retention), paste as plain text, app lock (Touch ID / Windows Hello)
 - Sparkle-style update window with release notes; Homebrew cask
-
-## In progress
-
-- Mac App Store edition (in App Review)
+- [Mac App Store](https://apps.apple.com/app/id6837498259) edition
 
 ## Next
 

@@ -38,7 +38,7 @@ Everything you copy, searchable and one keystroke away. Encrypted on your device
 
 | Platform | Download | Notes |
 |---|---|---|
-| **macOS** 10.13+, Apple Silicon and Intel | `.dmg` for [Apple Silicon](https://clipsa.dev/download/macos) or [Intel](https://clipsa.dev/download/macos-intel), or `brew install --cask mordamax/tap/clipsa` | Signed and notarized. Pasting into other apps needs the Accessibility permission ([details](#keyboard-shortcuts)). |
+| **macOS** 10.13+, Apple Silicon and Intel | `.dmg` for [Apple Silicon](https://clipsa.dev/download/macos) or [Intel](https://clipsa.dev/download/macos-intel), `brew install --cask mordamax/tap/clipsa`, or the [Mac App Store](https://apps.apple.com/app/id6837498259) (macOS 13+) | Signed and notarized. Pasting into other apps needs the Accessibility permission ([details](#keyboard-shortcuts)). The App Store edition copies the item and you press <kbd>⌘</kbd> <kbd>V</kbd> yourself. |
 | **Windows** 10/11, x64 | [`-setup.exe`](https://clipsa.dev/download/windows) or [`.msi`](https://clipsa.dev/download/windows-msi) | Not code-signed yet, so SmartScreen may warn. |
 | **Linux** x64 | [`.deb`](https://clipsa.dev/download/linux-deb), [`.rpm`](https://clipsa.dev/download/linux-rpm) or [`.AppImage`](https://clipsa.dev/download/linux-appimage) | Needs a Secret Service provider (GNOME Keyring, KWallet) to store the key. |
 
@@ -145,9 +145,9 @@ On Linux, Clipsa can't tell which app owns a copy and can't see password-manager
 </details>
 
 <details>
-<summary><b>Mac App Store edition</b> (coming)</summary>
+<summary><b>Mac App Store edition</b></summary>
 
-A Mac App Store edition is coming, for people who prefer installing and updating through the App Store. It is the same app, with these differences required by the App Store sandbox:
+Clipsa is also on the [Mac App Store](https://apps.apple.com/app/id6837498259), for people who prefer installing and updating through the App Store. It needs macOS 13 or newer and is the same app, with these differences required by the App Store sandbox:
 
 - In the picker, <kbd>Enter</kbd> (and <kbd>⌘1</kbd>–<kbd>⌘9</kbd>) **copies** the item and closes the picker; press <kbd>⌘</kbd> <kbd>V</kbd> yourself. The sandbox doesn't allow sending keystrokes to other apps, so no Accessibility permission is involved.
 - Updates come from the App Store; there is no built-in updater.
