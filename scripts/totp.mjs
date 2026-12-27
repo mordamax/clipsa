@@ -7,19 +7,27 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+const PARAMETERS = {
+  secret: /^[A-Z2-7]{2,}=*$/i,
+  algorithm: /^SHA(1|256|512)$/i,
+  digits: /^[6-8]$/,
+  period: /^[1-9]\d*$/
+};
 
 /** The key and settings of an otpauth://totp/ URI. The URI is a secret, so errors don't quote it. */
 export function parseOtpUri(uri) {
-  if (!URL.canParse(uri)) throw new Error('CERTUM_OTP_URI is not a URI');
+  if (!uri.startsWith('otpauth://totp/')) throw new Error('CERTUM_OTP_URI is not an otpauth://totp/ URI');
   const query = new URL(uri).searchParams;
-  const secret = (query.get('secret') ?? '').replace(/=+$/, '').toUpperCase();
-  if (!/^[A-Z2-7]{2,}$/.test(secret)) throw new Error('CERTUM_OTP_URI has no valid base32 secret');
+  for (const [parameter, format] of Object.entries(PARAMETERS)) {
+    if (!format.test(query.get(parameter) ?? '')) throw new Error(`CERTUM_OTP_URI has no valid ${parameter}`);
+  }
+  const secret = query.get('secret').replace(/=+$/, '').toUpperCase();
   const bits = [...secret].map((char) => BASE32.indexOf(char).toString(2).padStart(5, '0')).join('');
   return {
     key: Buffer.from(bits.match(/.{8}/g).map((byte) => parseInt(byte, 2))),
-    algorithm: query.get('algorithm') ?? 'SHA1',
-    digits: Number(query.get('digits') ?? 6),
-    period: Number(query.get('period') ?? 30)
+    algorithm: query.get('algorithm'),
+    digits: Number(query.get('digits')),
+    period: Number(query.get('period'))
   };
 }
 
