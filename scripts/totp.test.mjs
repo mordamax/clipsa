@@ -30,6 +30,11 @@ test('digits, period and a lower-case secret are used', () => {
   assert.equal(generateTotp(otp, 119), '287082');
 });
 
+test('every base32 character is decoded', () => {
+  const { key } = parseOtpUri(uri({ secret: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567' }));
+  assert.equal(key.toString('hex'), '00443214c74254b635cf84653a56d7c675be77df');
+});
+
 test('6 digits and 30 seconds are the defaults', () => {
   const otp = parseOtpUri(`otpauth://totp/SimplySign?secret=${SECRETS.SHA1}&algorithm=SHA1`);
   assert.equal(generateTotp(otp, 59), '287082');
