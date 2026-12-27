@@ -7,7 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-const PARAMETERS = {
+const PARAMETER_FORMATS = {
   secret: /^[A-Z2-7]{2,}=*$/i,
   algorithm: /^SHA(1|256|512)$/i,
   digits: /^[6-8]$/,
@@ -17,22 +17,24 @@ const PARAMETERS = {
 /** The key and settings of an otpauth://totp/ URI. The URI is a secret, so errors don't quote it. */
 export function parseOtpUri(uri) {
   if (!uri.startsWith('otpauth://totp/')) throw new Error('CERTUM_OTP_URI is not an otpauth://totp/ URI');
-  const query = new URL(uri).searchParams;
-  for (const [parameter, format] of Object.entries(PARAMETERS)) {
-    if (!format.test(query.get(parameter) ?? '')) throw new Error(`CERTUM_OTP_URI has no valid ${parameter}`);
+  // An algorithm is required, although SHA-1 is the standard's default: Certum uses
+  // SHA-256, so a URI without one was cut off.
+  const parameters = { digits: '6', period: '30', ...Object.fromEntries(new URL(uri).searchParams) };
+  for (const [parameter, format] of Object.entries(PARAMETER_FORMATS)) {
+    if (!format.test(parameters[parameter] ?? '')) throw new Error(`CERTUM_OTP_URI has no valid ${parameter}`);
   }
-  const secret = query.get('secret').replace(/=+$/, '').toUpperCase();
+  const secret = parameters.secret.replace(/=+$/, '').toUpperCase();
   const bits = [...secret].map((char) => BASE32.indexOf(char).toString(2).padStart(5, '0')).join('');
   return {
     key: Buffer.from(bits.match(/.{8}/g).map((byte) => parseInt(byte, 2))),
-    algorithm: query.get('algorithm'),
-    digits: Number(query.get('digits')),
-    period: Number(query.get('period'))
+    algorithm: parameters.algorithm,
+    digits: Number(parameters.digits),
+    period: Number(parameters.period)
   };
 }
 
 /** The RFC 6238 one-time code at `seconds` since the epoch. */
-export function totp({ key, algorithm, digits, period }, seconds) {
+export function generateTotp({ key, algorithm, digits, period }, seconds) {
   const counter = Buffer.alloc(8);
   counter.writeBigUInt64BE(BigInt(Math.floor(seconds / period)));
   const digest = createHmac(algorithm, key).update(counter).digest();
@@ -46,7 +48,7 @@ if (realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
     // The login takes a few seconds, so a code about to expire could be rejected.
     const remaining = otp.period - ((Date.now() / 1000) % otp.period);
     if (remaining < 10) await sleep(remaining * 1000 + 100);
-    console.log(totp(otp, Date.now() / 1000));
+    console.log(generateTotp(otp, Date.now() / 1000));
   } catch (error) {
     console.error(`::error::${error.message}`);
     process.exit(1);

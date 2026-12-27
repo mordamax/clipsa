@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseOtpUri, totp } from './totp.mjs';
+import { generateTotp, parseOtpUri } from './totp.mjs';
 
 // The keys of RFC 6238, appendix B ("1234567890" repeated to 20, 32 and 64 bytes), in base32.
 const SECRETS = {
@@ -21,13 +21,18 @@ for (const [seconds, algorithm, code] of [
   [20000000000, 'SHA256', '77737706']
 ]) {
   test(`RFC 6238 code for ${algorithm} at ${seconds}`, () => {
-    assert.equal(totp(parseOtpUri(uri({ algorithm, secret: SECRETS[algorithm] })), seconds), code);
+    assert.equal(generateTotp(parseOtpUri(uri({ algorithm, secret: SECRETS[algorithm] })), seconds), code);
   });
 }
 
 test('digits, period and a lower-case secret are used', () => {
   const otp = parseOtpUri(uri({ secret: SECRETS.SHA1.toLowerCase(), digits: 6, period: 60 }));
-  assert.equal(totp(otp, 119), '287082');
+  assert.equal(generateTotp(otp, 119), '287082');
+});
+
+test('6 digits and 30 seconds are the defaults', () => {
+  const otp = parseOtpUri(`otpauth://totp/SimplySign?secret=${SECRETS.SHA1}&algorithm=SHA1`);
+  assert.equal(generateTotp(otp, 59), '287082');
 });
 
 for (const [name, value, message] of [
