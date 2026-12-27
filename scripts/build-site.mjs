@@ -13,6 +13,7 @@
 // No dependencies; the site has no build step and serves these files as is.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { blocks, releases } from './changelog.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const SITE = join(ROOT, 'site');
@@ -151,25 +152,6 @@ function renderDownload(download, version) {
   });
 }
 
-function releases(changelog) {
-  const out = [];
-  let current = null;
-  for (const line of changelog.split('\n')) {
-    const heading = line.match(/^## \[([^\]]+)\] - (.+)$/);
-    if (heading) {
-      const [, version, date] = heading;
-      current = /^\d{4}-\d{2}-\d{2}$/.test(date.trim()) ? { version, date: date.trim(), lines: [] } : null;
-      if (current) out.push(current);
-    } else if (line.startsWith('## ')) {
-      current = null;
-    } else if (current) {
-      current.lines.push(line);
-    }
-  }
-  if (out.length === 0) throw new Error('CHANGELOG.md has no dated release section');
-  return out;
-}
-
 function longDate(iso) {
   const [y, m, d] = iso.split('-').map(Number);
   return `${d} ${MONTHS[m - 1]} ${y}`;
@@ -190,36 +172,15 @@ function inline(text) {
     .join('');
 }
 
-// The Markdown that CHANGELOG.md uses: ### headings, "- " bullets (indented
-// lines continue a bullet), paragraphs, **bold**, `code` and links.
 function renderBody(lines, indent) {
-  const html = [];
-  let list = null;
-  let paragraph = null;
-  const flush = () => {
-    if (paragraph) html.push(`<p>${inline(paragraph.join(' '))}</p>`);
-    if (list) html.push('<ul>', ...list.map((item) => `  <li>${inline(item)}</li>`), '</ul>');
-    paragraph = list = null;
-  };
-  for (const raw of lines) {
-    const line = raw.trimEnd();
-    if (!line.trim()) {
-      flush();
-    } else if (line.startsWith('### ')) {
-      flush();
-      html.push(`<h3>${inline(line.slice(4))}</h3>`);
-    } else if (line.startsWith('- ')) {
-      if (paragraph) flush();
-      (list ??= []).push(line.slice(2));
-    } else if (list && /^\s/.test(line)) {
-      list[list.length - 1] += ` ${line.trim()}`;
-    } else {
-      if (list) flush();
-      (paragraph ??= []).push(line.trim());
-    }
-  }
-  flush();
-  return html.map((l) => indent + l).join('\n');
+  return blocks(lines)
+    .flatMap(({ heading, items, paragraph }) => {
+      if (heading) return `<h3>${inline(heading)}</h3>`;
+      if (items) return ['<ul>', ...items.map((item) => `  <li>${inline(item)}</li>`), '</ul>'];
+      return `<p>${inline(paragraph)}</p>`;
+    })
+    .map((line) => indent + line)
+    .join('\n');
 }
 
 function renderReleases(all) {

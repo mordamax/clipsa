@@ -31,6 +31,7 @@ pnpm build                      # builds the SPA into build/ (needed before carg
 pnpm site --check               # site pages generated from CHANGELOG.md are current (pnpm site to fix)
 node scripts/check-changes.mjs  # release notes in .changes/ are valid
 node scripts/check-tauri-versions.mjs  # Tauri crates and @tauri-apps packages are on the same minor version
+node --test scripts/*.test.mjs  # tests of the scripts
 cd src-tauri
 cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings
