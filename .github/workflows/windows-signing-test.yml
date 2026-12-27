@@ -74,10 +74,10 @@ jobs:
         $setup = $paths -like '*-setup.exe'
         if ($msi.Count -ne 1 -or $setup.Count -ne 1) { throw "Expected one setup .exe and one .msi among: $env:ARTIFACT_PATHS" }
         # The files the installers put on disk are checked too.
-        $unpacked = Join-Path $env:RUNNER_TEMP 'unpacked'
-        Start-Process msiexec.exe -ArgumentList '/a', "`"$msi`"", '/qn', "TARGETDIR=`"$unpacked\msi`"" -Wait
-        & 7z x $setup "-o$unpacked\nsis" -y | Out-Null
-        $files = $msi + $setup + @("$unpacked\msi\PFiles\Clipsa\clipsa.exe", "$unpacked\nsis\clipsa.exe", "$unpacked\nsis\uninstall.exe")
+        $unpackDirectory = Join-Path $env:RUNNER_TEMP 'unpacked'
+        Start-Process msiexec.exe -ArgumentList '/a', "`"$msi`"", '/qn', "TARGETDIR=`"$unpackDirectory\msi`"" -Wait
+        & 7z x $setup "-o$unpackDirectory\nsis" -y | Out-Null
+        $files = $msi + $setup + @("$unpackDirectory\msi\PFiles\Clipsa\clipsa.exe", "$unpackDirectory\nsis\clipsa.exe", "$unpackDirectory\nsis\uninstall.exe")
         foreach ($file in $files) {
           $signature = Get-AuthenticodeSignature $file
           if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $env:THUMBPRINT) {
@@ -130,8 +130,9 @@ jobs:
         $env:CERTUM_OTP_URI = ''
         $message = try { & scripts/windows-signing.ps1; 'no error' } catch { $_.Exception.Message }
         Write-Host "missing secret: $message"
-        if ($message -notmatch 'needs the secrets') { throw 'expected a failure' }
+        if ($message -notmatch 'missing or invalid') { throw 'expected a failure' }
         $env:CERTUM_OTP_URI = 'otpauth://totp/SimplySign:test?secret=GEZDGNBVGY3TQOJQ'
         $message = try { & scripts/windows-signing.ps1; 'no error' } catch { $_.Exception.Message }
         Write-Host "cut-off URI: $message"
         if ($message -notmatch 'one-time code') { throw 'expected a failure' }
+        exit 0
