@@ -3,13 +3,11 @@ name: Mac App Store
 # Builds the sandboxed App Store edition (cargo feature `app-store`, see
 # src-tauri/tauri.appstore.conf.json), signs it with the Apple Distribution
 # certificate, wraps it in a signed installer package and uploads it to App
-# Store Connect, where it shows up in TestFlight after processing.
+# Store Connect, where it shows up in TestFlight after processing. For a version
+# tag, a second job then submits it for review.
 # The release workflow starts it for every published version tag; it can also
-# be run by hand from master (test builds). Every run waits for the
-# maintainer's approval: secrets live in the `appstore` environment, which
-# requires it and accepts only master and version tags. Submitting and
-# releasing a version happen in App Store Connect, which the upload key's
-# Developer role can't do. Setup: docs/deployment.md → "Mac App Store".
+# be run by hand from master (test builds, never submitted). Each job waits for
+# the maintainer's approval. Setup: docs/deployment.md → "Mac App Store".
 # Release builds use no caches.
 
 on:
@@ -20,7 +18,7 @@ on:
         required: false
         default: ''
       upload:
-        description: Upload to App Store Connect (off = only attach the .pkg to this run)
+        description: Upload to App Store Connect and, on a version tag, submit for review (off = only attach the .pkg to this run)
         type: boolean
         default: true
 
@@ -33,12 +31,15 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  BUILD_NUMBER: ${{ inputs.build_number || github.run_number }}
 
 jobs:
   appstore:
     name: Build, sign and upload
     runs-on: macos-latest
     environment: appstore
+    outputs:
+      whats_new: ${{ steps.whats_new.outputs.text }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,6 +58,18 @@ jobs:
             echo "::error::The tag $REF_NAME doesn't match the app version $version (src-tauri/Cargo.toml)."
             exit 1
           fi
+
+      # Shown on the run page for whoever approves the submit job, which
+      # publishes exactly this text.
+      - name: Write the What's New text
+        id: whats_new
+        if: inputs.upload && github.ref_type == 'tag'
+        shell: bash
+        run: |
+          text="$(node scripts/submit-appstore.mjs --whats-new)"
+          printf "### What's New in the App Store\n\n\`\`\`text\n%s\n\`\`\`\n" "$text" >> "$GITHUB_STEP_SUMMARY"
+          delimiter="EOF_$(openssl rand -hex 16)"
+          printf 'text<<%s\n%s\n%s\n' "$delimiter" "$text" "$delimiter" >> "$GITHUB_OUTPUT"
 
       - name: Check secrets
         shell: bash
@@ -184,7 +197,6 @@ jobs:
         shell: bash
         env:
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPSTORE_SIGNING_IDENTITY }}
-          BUILD_NUMBER: ${{ inputs.build_number || github.run_number }}
         run: |
           pnpm tauri build --bundles app --target universal-apple-darwin \
             --config src-tauri/tauri.appstore.conf.json \
@@ -240,3 +252,24 @@ jobs:
           if [ -n "${SIGNING_KEYCHAIN:-}" ]; then
             security delete-keychain "$SIGNING_KEYCHAIN" || true
           fi
+
+  # Install no dependencies here: their code could read the App Manager key.
+  submit:
+    name: Submit for review
+    needs: appstore
+    if: inputs.upload && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: appstore-submit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Submit the build for review
+        env:
+          WHATS_NEW: ${{ needs.appstore.outputs.whats_new }}
+          APPSTORE_SUBMIT_KEY_ID: ${{ secrets.APPSTORE_SUBMIT_KEY_ID }}
+          APPSTORE_SUBMIT_ISSUER_ID: ${{ secrets.APPSTORE_SUBMIT_ISSUER_ID }}
+          APPSTORE_SUBMIT_PRIVATE_KEY: ${{ secrets.APPSTORE_SUBMIT_PRIVATE_KEY }}
+        run: node scripts/submit-appstore.mjs "$BUILD_NUMBER"
