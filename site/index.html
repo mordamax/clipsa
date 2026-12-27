@@ -446,7 +446,7 @@
             <a class="btn btn-primary" href="download/macos">Download for Apple Silicon</a>
             <div class="platform-foot">
               <p class="platform-alt">Intel Mac? <a href="download/macos-intel">Download for Intel</a></p>
-              <p class="platform-alt">Prefer the App Store? <a href="https://apps.apple.com/app/id6837498259">Get it on the Mac App Store</a> (macOS 13 or newer)</p>
+              <p class="platform-alt">Prefer the App Store? <a href="https://apps.apple.com/app/id6837498259">Get it on the Mac App Store</a> (macOS 13 or newer). That edition copies the item and you press <kbd>⌘</kbd> <kbd>V</kbd> yourself.</p>
               <p class="platform-alt">Or with Homebrew:</p>
               <pre><code>brew install --cask mordamax/tap/clipsa</code></pre>
             </div>
@@ -486,7 +486,7 @@
             </div>
           </li>
         </ul>
-        <p class="section-note">Every installer comes straight from <a href="https://github.com/mordamax/clipsa/releases">GitHub Releases</a>, with a <code>SHA256SUMS</code> file to check it against; the page after the download shows how. Updates are optional: on the first-run screen you choose whether Clipsa may check GitHub Releases for updates. Updates are verified against a signing key built into the app before they are installed. Prefer to build it yourself? See the <a href="https://github.com/mordamax/clipsa#development">development instructions</a>.</p>
+        <p class="section-note">Every installer comes straight from <a href="https://github.com/mordamax/clipsa/releases">GitHub Releases</a>, with a <code>SHA256SUMS</code> file to check it against; the page after the download shows how. Updates to a direct download are optional: on the first-run screen you choose whether Clipsa may check GitHub Releases for them. They are verified against a signing key built into the app before they are installed. Prefer to build it yourself? See the <a href="https://github.com/mordamax/clipsa#development">development instructions</a>.</p>
       </div>
     </section>
 
@@ -566,6 +566,7 @@
             <summary>Where is my history stored?</summary>
             <div>
               <p>In <code>clipsa/clipboard.db</code> inside your data directory: <code>~/Library/Application Support</code> on macOS, <code>%APPDATA%</code> on Windows and <code>$XDG_DATA_HOME</code> (or <code>~/.local/share</code>) on Linux.</p>
+              <p>The Mac App Store edition has its own history, in <code>~/Library/Containers/com.clipsa.app/Data/Library/Application Support</code>. It doesn't import the history of the direct download.</p>
             </div>
           </details>
         </div>

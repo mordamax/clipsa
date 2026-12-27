@@ -38,13 +38,13 @@ Everything you copy, searchable and one keystroke away. Encrypted on your device
 
 | Platform | Download | Notes |
 |---|---|---|
-| **macOS** 10.13+, Apple Silicon and Intel | `.dmg` for [Apple Silicon](https://clipsa.dev/download/macos) or [Intel](https://clipsa.dev/download/macos-intel), `brew install --cask mordamax/tap/clipsa`, or the [Mac App Store](https://apps.apple.com/app/id6837498259) (macOS 13+) | Signed and notarized. Pasting into other apps needs the Accessibility permission ([details](#keyboard-shortcuts)). The App Store edition copies the item and you press <kbd>⌘</kbd> <kbd>V</kbd> yourself. |
+| **macOS** 10.13+, Apple Silicon and Intel | `.dmg` for [Apple Silicon](https://clipsa.dev/download/macos) or [Intel](https://clipsa.dev/download/macos-intel), `brew install --cask mordamax/tap/clipsa`, or the [Mac App Store](https://apps.apple.com/app/id6837498259) (macOS 13+) | The `.dmg` is signed and notarized. Pasting into other apps needs the Accessibility permission ([details](#keyboard-shortcuts)). The App Store edition copies the item and you press <kbd>⌘</kbd> <kbd>V</kbd> yourself. |
 | **Windows** 10/11, x64 | [`-setup.exe`](https://clipsa.dev/download/windows) or [`.msi`](https://clipsa.dev/download/windows-msi) | Not code-signed yet, so SmartScreen may warn. |
 | **Linux** x64 | [`.deb`](https://clipsa.dev/download/linux-deb), [`.rpm`](https://clipsa.dev/download/linux-rpm) or [`.AppImage`](https://clipsa.dev/download/linux-appimage) | Needs a Secret Service provider (GNOME Keyring, KWallet) to store the key. |
 
-Every file comes from [GitHub Releases](https://github.com/mordamax/clipsa/releases). Each release has a `SHA256SUMS` file to check downloads against, and each installer since 0.1.6 has a signed build provenance attestation: `gh attestation verify <file> -R mordamax/clipsa` checks that it was built by this repository's release workflow.
+Every installer comes from [GitHub Releases](https://github.com/mordamax/clipsa/releases). Each release has a `SHA256SUMS` file to check downloads against, and each installer since 0.1.6 has a signed build provenance attestation: `gh attestation verify <file> -R mordamax/clipsa` checks that it was built by this repository's release workflow.
 
-On first launch Clipsa asks whether it may check GitHub Releases for updates. Updates are verified against a signing key built into the app before they are installed.
+On first launch, the direct download asks whether it may check GitHub Releases for updates. Updates are verified against a signing key built into the app before they are installed.
 
 ## Features
 
